@@ -1065,21 +1065,24 @@ main.vin :is(.quick,.grid,.lessonlist,.lglist,.statg,.badges)>:nth-child(1){anim
 }
 
 /* ===== Código Jaque: tarjeta destacada y pantalla integrada ===== */
-.jqhero{position:relative;display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:18px;width:100%;margin-top:14px;padding:18px 22px;border:0;border-radius:24px;text-align:left;cursor:pointer;color:#fff;overflow:hidden;
- background:radial-gradient(120% 140% at 88% 0%,#7a5cf0 0%,rgba(122,92,240,0) 55%),linear-gradient(135deg,#4b36c9 0%,#2a1d82 58%,#1b1357 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 5px 0 #150f45,0 22px 28px -14px rgba(27,19,87,.7);transition:transform .18s var(--spring,ease),filter .18s}
+.jqhero{position:relative;display:grid;grid-template-columns:1fr auto;grid-template-areas:"t k" "g g";align-items:center;gap:10px 12px;width:100%;margin:0;padding:14px 16px 16px;border:0;border-radius:22px;text-align:left;cursor:pointer;color:#fff;overflow:hidden;
+ background:radial-gradient(120% 140% at 88% 0%,#7a5cf0 0%,rgba(122,92,240,0) 55%),linear-gradient(135deg,#4b36c9 0%,#2a1d82 58%,#1b1357 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 4px 0 #150f45,0 18px 24px -14px rgba(27,19,87,.7);transition:transform .18s var(--spring,ease),filter .18s}
 .jqhero:hover{transform:translateY(-3px);filter:brightness(1.06)}.jqhero:active{transform:translateY(1px)}
 .jqhero:focus-visible{outline:3px solid var(--acc,#f6b92f);outline-offset:3px}
 .jqhero::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 12% 120%,rgba(246,185,47,.28),rgba(246,185,47,0) 45%)}
-.jqnew{position:absolute;top:12px;right:-34px;transform:rotate(35deg);background:linear-gradient(180deg,#ffd75e,#f3ad1c);color:#4a2d00;font:700 .72rem/1 var(--fd,'Fredoka',sans-serif);letter-spacing:.06em;padding:5px 40px;box-shadow:0 2px 0 rgba(0,0,0,.25);z-index:2}
-.jqblocks{display:flex;flex-direction:column;gap:6px;z-index:1}
-.jqblocks i{font-style:normal;font:700 1.02rem/1 var(--fd,'Fredoka',sans-serif);padding:7px 14px;border-radius:12px 12px 12px 4px;box-shadow:0 3px 0 rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.45);color:#fff;min-width:78px;text-align:center}
-.jqblocks .b1{background:#2f9bff;margin-left:0}.jqblocks .b2{background:#f0643b;margin-left:12px}.jqblocks .b3{background:#8a55e6;margin-left:24px}.jqblocks .b4{background:linear-gradient(180deg,#ffd75e,#f3ad1c);color:#4a2d00;margin-left:36px}
-.jqtxt{z-index:1;min-width:0}.jqtxt b{display:block;font:700 clamp(1.6rem,3.2vw,2.3rem)/1.05 var(--fd,'Fredoka',sans-serif);text-shadow:0 2px 0 rgba(0,0,0,.25)}
-.jqtxt span{display:block;margin-top:6px;font-weight:700;font-size:clamp(.92rem,1.5vw,1.08rem);color:#e5deff}
-.jqkn{width:clamp(70px,9vw,104px);height:auto;z-index:1;background:radial-gradient(circle,rgba(255,255,255,.95) 0 62%,rgba(255,255,255,.0) 64%);border-radius:50%;padding:6px;filter:drop-shadow(0 5px 0 rgba(0,0,0,.28))}
-.jqgo{z-index:1;font:700 1.15rem/1 var(--fd,'Fredoka',sans-serif);color:#4a2d00;background:linear-gradient(180deg,#ffd75e,#f3ad1c);padding:13px 22px;border-radius:16px;box-shadow:0 4px 0 #b57400,inset 0 1px 0 rgba(255,255,255,.6);white-space:nowrap}
-@media(max-width:760px){.jqhero{grid-template-columns:1fr auto;gap:12px 14px;padding:16px 16px 18px}.jqblocks{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;order:3}.jqblocks i{margin:0!important;min-width:0;padding:6px 11px;font-size:.95rem}
- .jqtxt{grid-column:1;grid-row:1}.jqkn{grid-column:2;grid-row:1;width:72px}.jqgo{grid-column:1/-1;order:4;text-align:center;padding:14px 18px}.jqnew{top:10px;right:-38px}}
+.jqnew{position:absolute;top:9px;right:-34px;transform:rotate(35deg);background:linear-gradient(180deg,#ffd75e,#f3ad1c);color:#4a2d00;font:700 .62rem/1 var(--fd,'Fredoka',sans-serif);letter-spacing:.06em;padding:4px 38px;box-shadow:0 2px 0 rgba(0,0,0,.25);z-index:2}
+.jqtxt{grid-area:t;z-index:1;min-width:0}.jqtxt b{display:block;font:700 clamp(1.25rem,2.4vw,1.6rem)/1.05 var(--fd,'Fredoka',sans-serif);text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.jqtxt span{display:block;margin-top:4px;font-weight:700;font-size:.86rem;line-height:1.25;color:#e5deff}
+.jqkn{grid-area:k;width:56px;height:auto;z-index:1;background:radial-gradient(circle,rgba(255,255,255,.95) 0 62%,rgba(255,255,255,0) 64%);border-radius:50%;padding:4px;filter:drop-shadow(0 4px 0 rgba(0,0,0,.28))}
+.jqgo{grid-area:g;z-index:1;text-align:center;font:700 1rem/1 var(--fd,'Fredoka',sans-serif);color:#4a2d00;background:linear-gradient(180deg,#ffd75e,#f3ad1c);padding:11px 16px;border-radius:14px;box-shadow:0 3px 0 #b57400,inset 0 1px 0 rgba(255,255,255,.6);white-space:nowrap}
+/* Inicio: dos tarjetas en fila (Mi camino + Código Jaque) */
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px;align-items:stretch}
+.duo>*{min-width:0}
+.duo #cmhome:empty{display:none}.duo:has(#cmhome:empty){grid-template-columns:minmax(0,1fr)}
+.duo .cmct{min-width:0;overflow-wrap:anywhere}.duo .cmbar{width:100%;max-width:100%}
+.duo .cmcard{margin:0;height:100%;flex-direction:column;align-items:stretch;justify-content:space-between;flex-wrap:nowrap;gap:8px;padding:14px 16px}
+.duo .cmbtns{display:flex;flex-wrap:wrap;gap:6px}.duo .cmbtns .btn{flex:1 1 auto;justify-content:center}
+@media(max-width:760px){.duo{gap:10px}.duo .cmcard{padding:12px}.jqhero{padding:12px 12px 14px;border-radius:18px}.jqkn{width:44px}.jqtxt span{font-size:.78rem}.jqgo{padding:10px 8px;font-size:.92rem}}
 body.injaque main{max-width:none;margin:0;padding:0}
 body.injaque #installbar{display:none!important}
 .jqf{display:block;width:100%;height:70vh;border:0;background:#f4ecda}
@@ -2702,8 +2705,8 @@ function viewHome(m){
  m.innerHTML=`<div class="card brand"><img src="${LOGO_URL}" alt=""><div><h1>${esc(CFG.app)}</h1><p>${esc(CFG.sub)}</p></div></div>
  <button class="ligalink" id="hliga">🏆 Clasificación general</button>
  <div class="hello2"><div class="bgk">♞</div><div class="hl"><h2>${hi}, ${esc(P.name)}! ${P.avatar}</h2><p>${rk.icono} ${rk.nombre}</p></div><div class="hchips"><span class="hchip">⭐ ${P.xp} XP</span><span class="hchip">♟ ELO ${P.elo||800}</span><span class="hchip">🔥 ${P.days.streak||0}</span></div></div>
- <button class="jqhero" data-go="jaque" aria-label="Código Jaque: programa a las piezas de ajedrez con bloques"><span class="jqnew">¡NUEVO!</span><div class="jqblocks" aria-hidden="true"><i class="b1">→ 2</i><i class="b2">↑ 3</i><i class="b3">↗ 1</i><i class="b4">★</i></div><div class="jqtxt"><b>Código Jaque</b><span>¡Programa a las piezas de ajedrez con bloques y llévalas hasta la meta!</span></div><img class="jqkn" src="${pieceURL('cburnett','bN')}" alt=""><span class="jqgo">▶ ¡Jugar!</span></button>
- <div id="cmhome"></div><div id="tcard"></div><div id="tkcard"></div>
+ <div class="duo"><div id="cmhome"></div><button class="jqhero" data-go="jaque" aria-label="Código Jaque: programa a las piezas de ajedrez con bloques"><span class="jqnew">¡NUEVO!</span><div class="jqtxt"><b>Código Jaque</b><span>Programa las piezas con bloques</span></div><img class="jqkn" src="${pieceURL('cburnett','bN')}" alt=""><span class="jqgo">▶ ¡Jugar!</span></button></div>
+ <div id="tcard"></div><div id="tkcard"></div>
  <div class="quick">
   <button class="qbtn" data-go="jugar"><div class="qi">🤖</div><b>Jugar</b><span>Contra la máquina</span></button>
   <button class="qbtn" data-go="online"><div class="qi">🌐</div><b>Jugar online</b><span>Retos y compañeros conectados</span></button>
