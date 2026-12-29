@@ -4279,6 +4279,7 @@ function viewStudy(m,{id,ch:chIdx,mode:mode0}){
  const tok=VIEW;const st=(DB.studies||[]).find(s=>s.id===id);if(!st){go('estudios');return;}
  const {board,body,under}=trainerShell(m,'📓 '+esc(st.title),()=>go('estudios'));
  let ci=Math.max(0,Math.min(chIdx||0,st.chapters.length-1)),mode=mode0||'ver',pidx=[],arrowTool=false,sqTool=false,arrowCol='g',pickFrom=null,hintArrow=null,engArrow=null,errs=0,pdone=false,busy=false,pcPos=null,pcLast=null,pcOver=false,pcBusy=false,pcGen=0,pcMoves=[],pcRes=null;
+ {let ch2=false;st.chapters.forEach(c=>{if(c.kind===undefined){c.kind=/pr[aá]ctica|interactiv/i.test(c.name||'')?'inter':'normal';if(c.kind==='inter')ch2=true;}});if(ch2)save();}
  const chp=()=>st.chapters[ci];
  const kind=()=>chp().kind||'normal';
  const pcUser=()=>chp().orient==='b'?'b':'w';
