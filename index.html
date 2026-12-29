@@ -4180,7 +4180,7 @@ function emitPGN(parent,fen,first,onlyIdx){
 }
 function chapterPGN(st,ch){
  const t=[['Event',`${st.title}: ${ch.name}`],['Site',CFG.app],['Result','*']];
- if(ch.fen){t.push(['SetUp','1'],['FEN',ch.fen]);}if(ch.orient==='b')t.push(['Orientation','black']);
+ if(ch.fen){t.push(['SetUp','1'],['FEN',ch.fen]);}if(ch.orient==='b')t.push(['Orientation','black']);if(ch.kind==='inter')t.push(['ChapterMode','gamebook']);else if(ch.kind==='pc')t.push(['ChapterMode','practice']);
  let body='';const rc=(ch.root.ar&&ch.root.ar.length?'[%cal '+ch.root.ar.map(a=>CALR[a[2]||'g']+a[0]+a[1]).join(',')+'] ':'')+(ch.root.c||'');if(rc.trim())body+='{ '+rc.trim()+' } ';
  body+=emitPGN(ch.root,ch.fen,true)+'*';
  return t.map(([k,v])=>`[${k} "${String(v).replace(/"/g,"'")}"]`).join('\n')+'\n\n'+body.replace(/(.{1,90})(\s|$)/g,'$1\n').trim()+'\n';
@@ -4189,13 +4189,14 @@ function studyPGN(st){return st.chapters.map(c=>chapterPGN(st,c)).join('\n\n');}
 function downloadText(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
 async function copyText(t){try{await navigator.clipboard.writeText(t);return true;}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy');}catch(e2){}ta.remove();return ok;}}
 const sid=()=>'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-function chapterFromGame(g,i){const ev=g.tags.ChapterName||g.tags.Event||((g.tags.White&&g.tags.Black)?g.tags.White+' - '+g.tags.Black:'');let nm=String(ev);if(nm.includes(': '))nm=nm.split(': ').slice(1).join(': ');return {id:sid(),name:nm&&nm!=='?'?nm:'Capítulo '+(i+1),fen:g.fen,orient:/black/i.test(g.tags.Orientation||'')?'b':'w',root:g.root};}
+function chapterFromGame(g,i){const ev=g.tags.ChapterName||g.tags.Event||((g.tags.White&&g.tags.Black)?g.tags.White+' - '+g.tags.Black:'');let nm=String(ev);if(nm.includes(': '))nm=nm.split(': ').slice(1).join(': ');return {id:sid(),name:nm&&nm!=='?'?nm:'Capítulo '+(i+1),fen:g.fen,orient:/black/i.test(g.tags.Orientation||'')?'b':'w',root:g.root,kind:'normal'};}
+function kindFromTags(g,gs){const m=(g.tags.ChapterMode||'').toLowerCase(),nm=(g.tags.ChapterName||'');if(m==='practice')return 'pc';const isP=x=>/pr[aá]ctica|interactiv/i.test(x.tags.ChapterName||'');if(isP(g))return 'inter';if(m==='gamebook'&&!gs.some(isP))return 'inter';return 'normal';}
 function studyFromPGN(text,title){
  const gs=parsePGN(text);if(!gs.length)return {error:'No encuentro partidas en ese texto.'};
  const bad=gs.find(g=>g.error);if(bad&&!gs.some(g=>!g.error))return {error:bad.error};
  const ok=gs.filter(g=>!g.error);
  let t=title||'';if(!t){const ev=ok[0].tags.Event||'';t=ev.includes(': ')?ev.split(': ')[0]:(ev&&ev!=='?'?ev:'Estudio importado');}
- return {study:{id:sid(),title:t,created:today(),chapters:ok.map(chapterFromGame)},skipped:gs.length-ok.length};
+ return {study:{id:sid(),title:t,created:today(),chapters:ok.map((g,i)=>{const c=chapterFromGame(g,i);c.kind=kindFromTags(g,ok);if(c.kind==='pc'){c.lvl=4;}return c;})},skipped:gs.length-ok.length};
 }
 const EXAMPLE_PGN=`[Event "Mi primer estudio: Mate del pastor"]
 [Site "${CFG.app}"]
