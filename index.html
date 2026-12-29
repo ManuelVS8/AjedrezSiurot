@@ -4295,9 +4295,16 @@ function viewStudy(m,{id,ch:chIdx,mode:mode0}){
  under.innerHTML='<button class="btn ghost sm" id="n0">⏮</button><button class="btn ghost sm" id="n1">◀</button><button class="btn sm" id="n2">▶</button><button class="btn ghost sm" id="n3">⏭</button><button class="btn ghost sm" id="nf" title="Girar tablero">🔄</button>';
  const kd=e=>{if(!alive(tok)){document.removeEventListener('keydown',kd);return;}if(/INPUT|TEXTAREA/.test((e.target||{}).tagName))return;if(mode==='prac')return;if(e.key==='ArrowRight'){fwd();e.preventDefault();}else if(e.key==='ArrowLeft'){back();e.preventDefault();}};
  document.addEventListener('keydown',kd);
- function fwd(){const n=curNode();if(n.ch.length){pidx=[...pidx,0];const pp=curPos();playSound(pp,pp.played[pp.played.length-1]);draw();}}
+ async function verEnd(){
+  const g=pcGen,c0=ci;await sleep(500);if(!alive(tok)||mode!=='ver'||ci!==c0||curNode().ch.length)return;
+  const hn=ci<st.chapters.length-1;
+  const rr=await modal({title:'🏁 Fin del capítulo',html:'<p style="margin:0;font-weight:700">'+esc(chp().name)+'</p>',buttons:[{t:'↻ Repetir',cls:'ghost',v:'re'},hn?{t:'Siguiente ▶',v:'next'}:{t:'Cerrar',v:null}]});
+  if(!alive(tok)||mode!=='ver'||ci!==c0)return;
+  if(rr==='re'){pidx=[];draw();}else if(rr==='next'){ci++;pidx=[];board.orient=chp().orient||'w';setMode(defMode('ver'));}
+ }
+ function fwd(){const n=curNode();if(n.ch.length){pidx=[...pidx,0];const pp=curPos();playSound(pp,pp.played[pp.played.length-1]);draw();if(mode==='ver'&&!curNode().ch.length)verEnd();}}
  function back(){if(pidx.length){pidx=pidx.slice(0,-1);draw();}}
- $('#n0',under).onclick=()=>{pidx=[];draw();};$('#n1',under).onclick=back;$('#n2',under).onclick=fwd;$('#n3',under).onclick=()=>{let n=curNode(),ix=[...pidx];while(n.ch.length){ix.push(0);n=n.ch[0];}pidx=ix;draw();};
+ $('#n0',under).onclick=()=>{pidx=[];draw();};$('#n1',under).onclick=back;$('#n2',under).onclick=fwd;$('#n3',under).onclick=()=>{let n=curNode(),ix=[...pidx];while(n.ch.length){ix.push(0);n=n.ch[0];}pidx=ix;draw();if(mode==='ver'&&ix.length)verEnd();};
  $('#nf',under).onclick=()=>{board.orient=board.orient==='w'?'b':'w';const cc=chp();if(cc&&mode==='edit'){cc.orient=board.orient;save();}board.render();};
  function segRender(){const k=kind();const it=k==='pc'?[['play','🖥️ Jugar'],['edit','✏️ Editar']]:[['ver','👀 Ver'],['edit','✏️ Editar'],['prac','🎯 '+(k==='inter'?'Lección':'Practicar')]];const sg=$('#mseg',body);sg.innerHTML=it.map(([m,t])=>`<button data-m="${m}">${t}</button>`).join('');$$('button',sg).forEach(b=>b.onclick=()=>setMode(b.dataset.m));}
  function setMode(mm){mode=mm;arrowTool=false;sqTool=false;pickFrom=null;board.pickSq=null;hintArrow=null;engArrow=null;errs=0;pdone=false;if(mm==='prac'){startPractice();}if(mm==='play')startPlay();draw();}
@@ -6222,18 +6229,28 @@ const pgMine=()=>typeof onlLogged==='function'&&onlLogged()&&!ONL.acc.guest&&!!P
 const pgKey=()=>'siurot_pg_'+myUid();
 function pgMeta(){try{return JSON.parse(localStorage.getItem(pgKey())||'null')||{};}catch(e){return{};}}
 function pgSetMeta(m){try{localStorage.setItem(pgKey(),JSON.stringify(m));}catch(e){}}
+const pgStKey=u=>'siurot_pgs_'+u;
+function pgStGet(u){try{return localStorage.getItem(pgStKey(u))||'';}catch(e){return '';}}
+function pgStSet(u,v){try{localStorage.setItem(pgStKey(u),v);}catch(e){}}
+/* estudios (DB.studies): viajan dentro del mismo nodo prog/{uid} (campo est). Si aquí no los has tocado desde la última sincronización, se toma la nube (así también se propagan los borrados); si sí, se juntan por id y gana la copia de este dispositivo */
+async function pgStudiesPull(uid){try{if(currentTab==='estudio')return;const s=await RT.get(`prog/${uid}/est`);if(!s)return;const r=JSON.parse(s);if(!Array.isArray(r))return;
+ const loc=DB.studies||[],lh=pgHash(JSON.stringify(loc));let out;
+ if(!loc.length||lh===pgStGet(uid))out=r;else{const m=new Map();r.forEach(x=>m.set(x.id,x));loc.forEach(x=>m.set(x.id,x));out=[...m.values()];}
+ if(JSON.stringify(out)!==JSON.stringify(loc)){DB.studies=out;PG.mute=true;try{save();}finally{PG.mute=false;}
+  if(currentTab==='estudios'&&!$('.modalbg'))go('estudios');}
+ pgStSet(uid,pgHash(JSON.stringify(DB.studies||[])));}catch(e){}}
 function pgData(){const o={};for(const k in P)if(!PG_SKIP.has(k)&&P[k]!==undefined)o[k]=P[k];return o;}
 function pgHash(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return s.length+':'+h;}
 /* save() avisa aquí: se programa la subida */
 function pgTouch(){if(PG.mute||!pgMine())return;clearTimeout(PG.t);PG.t=setTimeout(()=>pgPush(),20000);}
 async function pgPush(hide){clearTimeout(PG.t);PG.t=null;if(!pgMine())return;if(PG.ok!==myUid())return pgPull(true);if(PG.busy)return PG.busy;
- const uid=myUid(),j=JSON.stringify(pgData()),h=pgHash(j);if(pgMeta().h===h)return;   // nada nuevo desde la última vez
- const rev=Date.now().toString(36)+Math.random().toString(36).slice(2,6),body=JSON.stringify({rev,t:RT.SV,p:j});
+ const uid=myUid(),j=JSON.stringify(pgData()),sj=JSON.stringify(DB.studies||[]),h=pgHash(j+'|'+sj);if(pgMeta().h===h)return;   // nada nuevo desde la última vez
+ const rev=Date.now().toString(36)+Math.random().toString(36).slice(2,6),body=JSON.stringify({rev,t:RT.SV,p:j,est:sj});
  PG.busy=(async()=>{try{
   if(hide&&body.length<60000){   // la app se cierra o pasa a segundo plano: «keepalive» para que el envío no se corte
    const r=await fetch(RT.B+'prog/'+uid+'.json?print=silent&auth='+encodeURIComponent((await FB.tok())||''),{method:'PUT',body,keepalive:true,headers:{'Content-Type':'application/json'}});if(!r.ok)return;}
-  else await RT.putS('prog/'+uid,{rev,t:RT.SV,p:j});
-  if(myUid()===uid)pgSetMeta({rev,h});}catch(e){}finally{PG.busy=null;}})();
+  else await RT.putS('prog/'+uid,{rev,t:RT.SV,p:j,est:sj});
+  if(myUid()===uid){pgSetMeta({rev,h});pgStSet(uid,pgHash(sj));}}catch(e){}finally{PG.busy=null;}})();
  return PG.busy;}
 async function pgPull(force){if(!pgMine())return;const now=Date.now();if(!force&&now-PG.pullT<45000)return;PG.pullT=now;
  if(PG.busy)await PG.busy;
@@ -6244,9 +6261,9 @@ async function pgPull(force){if(!pgMine())return;const now=Date.now();if(!force&
  if(!rev||rev===m.rev){PG.ok=uid;eloRstApply(rst);return pgPush();}   // primera vez, o nadie más ha cambiado nada: se suben los cambios de aquí (si los hay)
  let d=null;try{const s=await RT.get(`prog/${uid}/p`);d=s?JSON.parse(s):null;}catch(e){return;}
  if(!d||!pgMine()||myUid()!==uid)return;
- PG.ok=uid;const dirty=pgHash(JSON.stringify(pgData()))!==m.h,empty=!m.rev&&!(P.xp>0);
+ PG.ok=uid;await pgStudiesPull(uid);if(!pgMine()||myUid()!==uid)return;const dirty=pgHash(JSON.stringify(pgData())+'|'+JSON.stringify(DB.studies||[]))!==m.h,empty=!m.rev&&!(P.xp>0);
  if(dirty&&!empty){pgApply(pgMerge(pgData(),d));eloRstApply(rst);pgSetMeta({rev,h:''});await pgPush();}   // cambios en los dos lados: se juntan y se sube el resultado
- else{pgApply(d);pgSetMeta({rev,h:pgHash(JSON.stringify(pgData()))});eloRstApply(rst);}}
+ else{pgApply(d);pgSetMeta({rev,h:pgHash(JSON.stringify(pgData())+'|'+JSON.stringify(DB.studies||[]))});eloRstApply(rst);}}
 function pgApply(d){const keep={id:P.id,cuenta:P.cuenta,uid:P.uid,cur:P.cur},base=newProfile(d.name||P.name,d.avatar||P.avatar);
  for(const k of Object.keys(P))delete P[k];Object.assign(P,base,d,keep);if(keep.cur===undefined)delete P.cur;if(keep.uid===undefined)delete P.uid;
  if(meAdm()&&(ONL.acc.real||ONL.acc.nombre))P.name=ONL.acc.real||ONL.acc.nombre;
