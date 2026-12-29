@@ -5060,56 +5060,83 @@ function secTareas(box){
  const groups=[...new Set([...(PA.grupos||[]),...users.map(u=>u.grupo).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'es'));
  const themes=TEMAS.map(t=>[t.id,t.icono+' '+t.nombre]);
  const mods=MODULES.map(md=>[md.id,md.icono+' '+md.nombre]);
- let bl=[{th:'horquilla',n:3,lv:2}];
+ const mkItem=()=>({ty:'mix',bl:[{th:'horquilla',n:3,lv:2}],es:'',mo:MODULES[0].id,le:'',n:5});
+ const items=[mkItem()];
+ const gSel=new Set(groups.length?[groups[0]]:[]),unsel=new Set();
+ const eo=(DB.studies||[]).flatMap(x=>x.chapters.map((c,ci)=>[x.id+'|'+ci,x.title+' · '+c.name]));
  box.innerHTML=`<div class="card"><h3>➕ Nueva tarea para la clase</h3>
-  <div style="display:grid;gap:12px;margin-top:10px;max-width:640px">
-   <input id="tti" placeholder="Título (p. ej. «Táctica · semana 3»)" style="${inpStyle}">
-   <div><b>1. ¿A quién?</b><div class="btnrow" style="margin-top:6px"><select id="tg" style="${inpStyle}">${groups.length?optList(groups.map(g=>[g,g]),groups[0]):'<option value="">(sin grupos)</option>'}</select></div><div id="tst" style="margin-top:8px"></div></div>
-   <div><b>2. ¿Qué?</b><select id="tty" style="${inpStyle};width:100%;margin-top:6px">${optList([['mix','🧩 Ejercicios (puedes combinar temas)'],['esc','🔍 Escáner de amenazas'],['lec','📚 Una lección'],['est','📓 Un estudio mío']],'mix')}</select><div id="tfi" style="display:grid;gap:8px;margin-top:8px"></div></div>
+  <div style="display:grid;gap:12px;margin-top:10px;max-width:640px;min-width:0">
+   <input id="tti" placeholder="Título (p. ej. «Táctica · semana 3»)" style="${inpStyle};width:100%;box-sizing:border-box">
+   <div><b>1. ¿A quién?</b> <span class="muted" style="font-weight:700">(puedes elegir varios grupos)</span><div class="btnrow" id="tgs" style="margin-top:6px"></div><div id="tst" style="margin-top:8px"></div></div>
+   <div><b>2. ¿Qué?</b> <span class="muted" style="font-weight:700">(puedes mandar varias tareas a la vez)</span><div id="tit" style="display:grid;gap:10px;margin-top:6px"></div><div class="btnrow" style="margin-top:8px"><button class="btn sm ghost" id="tadd">➕ Añadir otra tarea</button></div></div>
    <p class="muted" style="margin:0">⏳ Plazo: <b>1 semana</b> desde que la envías. Solo cuenta el primer intento. Al alumnado le sale un aviso y un punto rojo en 🏫 Aula.</p>
-   <div class="btnrow"><button class="btn acc" id="tmk">📨 Enviar tarea</button></div>
+   <div class="btnrow"><button class="btn acc" id="tmk">📨 Enviar</button></div>
   </div></div>
   <div class="card" style="margin-top:16px"><div class="btnrow" style="align-items:center"><h3 style="margin:0;flex:1">🗂️ Tareas enviadas y resultados</h3><button class="btn sm ghost" id="trf">🔄 Actualizar</button></div><div id="tres" style="margin-top:10px"><p class="muted">Cargando…</p></div></div>`;
- const stBox=$('#tst',box);
- const drawSt=()=>{const g=$('#tg',box).value;const us=users.filter(u=>u.grupo===g).sort((a,b)=>(a.alias||a.nombre||'').localeCompare(b.alias||b.nombre||'','es'));
-  stBox.innerHTML=us.length?`<label style="display:flex;gap:8px;align-items:center;font-weight:900"><input type="checkbox" id="tall" checked style="width:auto;min-height:0"> Todo el grupo (<span id="tcnt">${us.length}</span>)</label><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 12px;margin-top:6px">${us.map(u=>`<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="tu" data-u="${u.id}" checked style="width:auto;min-height:0"> ${esc(u.alias||u.nombre)}</label>`).join('')}</div>`:'<p class="muted" style="margin:0">Este grupo no tiene alumnado.</p>';
-  const upd=()=>{const c=$$('.tu',stBox),n=c.filter(x=>x.checked).length;$('#tall',stBox).checked=n===c.length;$('#tcnt',stBox).textContent=n===c.length?c.length:n+' de '+c.length;};
-  if($('#tall',stBox)){$('#tall',stBox).onchange=e=>{$$('.tu',stBox).forEach(x=>x.checked=e.target.checked);upd();};$$('.tu',stBox).forEach(x=>x.onchange=upd);}};
- $('#tg',box).onchange=drawSt;drawSt();
- const fi=$('#tfi',box);
- const drawFi=()=>{const ty=$('#tty',box).value;
-  if(ty==='mix'){const tot=bl.reduce((a,b)=>a+b.n,0);
-   fi.innerHTML=bl.map((b,i)=>`<div class="btnrow" style="gap:6px;flex-wrap:nowrap;align-items:center"><select data-f="th" data-i="${i}" style="${inpStyle};flex:1;min-width:0">${optList(themes,b.th)}</select><select data-f="n" data-i="${i}" style="${inpStyle}" title="Cuántos">${optList([1,2,3,4,5,6,8,10].map(x=>[x,x+'×']),b.n)}</select><select data-f="lv" data-i="${i}" style="${inpStyle}" title="Nivel">${optList([1,2,3,4,5,6].map(x=>[x,'Nv '+x]),b.lv)}</select>${bl.length>1?`<button class="iconbtn sm" data-rb="${i}" aria-label="Quitar">🗑️</button>`:''}</div>`).join('')+`<div class="btnrow" style="align-items:center"><button class="btn sm ghost" id="addb">➕ Añadir otro tema</button><span class="pill">Total: ${tot} ejercicio${tot===1?'':'s'}</span>${tot>30?'<span class="err" style="font-weight:800">Máximo 30</span>':''}</div>`;
-   $$('select[data-f]',fi).forEach(s=>s.onchange=()=>{bl[+s.dataset.i][s.dataset.f]=s.dataset.f==='th'?s.value:+s.value;drawFi();});
-   $$('[data-rb]',fi).forEach(b=>b.onclick=()=>{bl.splice(+b.dataset.rb,1);drawFi();});
-   $('#addb',fi).onclick=()=>{const last=bl[bl.length-1];bl.push({th:themes.find(t=>!bl.some(b=>b.th===t[0]))[0],n:3,lv:last?last.lv:2});drawFi();};}
-  else if(ty==='est'){const eo=(DB.studies||[]).flatMap(x=>x.chapters.map((c,ci)=>[x.id+'|'+ci,x.title+' · '+c.name]));fi.innerHTML=eo.length?`<label>Estudio<select id="fes" style="${inpStyle};width:100%">${optList(eo,'')}</select></label><p class="muted" style="margin:6px 0 0">El alumnado verá la línea principal del capítulo: primero la mira y luego la repite.</p>`:'<p class="muted">Todavía no tienes estudios. Créalos en 📓 Estudios.</p>';}
-  else if(ty==='lec'){fi.innerHTML=`<label>Módulo<select id="fmo" style="${inpStyle};width:100%">${optList(mods,MODULES[0].id)}</select></label><label>Lección<select id="fle" style="${inpStyle};width:100%"></select></label>`;const f2=()=>{const md=MODULES.find(x=>x.id===$('#fmo',box).value);$('#fle',box).innerHTML=optList(md.lecciones.map(l=>[l.id,l.titulo]),'');};$('#fmo',box).onchange=f2;f2();}
-  else fi.innerHTML=`<label>Posiciones<select id="fn" style="${inpStyle}">${optList([3,4,5,6,8].map(x=>[x,x]),5)}</select></label>`;};
- $('#tty',box).onchange=drawFi;drawFi();
+ // ---- grupos y alumnado ----
+ const stBox=$('#tst',box),gBox=$('#tgs',box);
+ const drawG=()=>{gBox.innerHTML=groups.length?groups.map(g=>`<button class="btn sm ${gSel.has(g)?'':'ghost'}" data-g="${esc(g)}">${gSel.has(g)?'✓ ':''}${esc(g)}</button>`).join(''):'<span class="muted">(sin grupos)</span>';
+  $$('[data-g]',gBox).forEach(b=>b.onclick=()=>{const g=b.dataset.g;gSel.has(g)?gSel.delete(g):gSel.add(g);drawG();drawSt();});};
+ const drawSt=()=>{
+  const gs=groups.filter(g=>gSel.has(g));
+  if(!gs.length){stBox.innerHTML='<p class="muted" style="margin:0">Elige al menos un grupo.</p>';return;}
+  stBox.innerHTML=gs.map(g=>{const us=users.filter(u=>u.grupo===g).sort((a,b)=>(a.alias||a.nombre||'').localeCompare(b.alias||b.nombre||'','es'));
+   if(!us.length)return `<div style="margin-bottom:8px"><b>${esc(g)}</b> <span class="muted">· sin alumnado</span></div>`;
+   const n=us.filter(u=>!unsel.has(u.id)).length;
+   return `<div style="margin-bottom:10px" data-blk="${esc(g)}"><label style="display:flex;gap:8px;align-items:center;font-weight:900"><input type="checkbox" class="tall" ${n===us.length?'checked':''} style="width:auto;min-height:0"> ${esc(g)} (<span class="tcnt">${n===us.length?us.length:n+' de '+us.length}</span>)</label><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 12px;margin-top:6px">${us.map(u=>`<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="tu" data-u="${u.id}" ${unsel.has(u.id)?'':'checked'} style="width:auto;min-height:0"> ${esc(u.alias||u.nombre)}</label>`).join('')}</div></div>`;}).join('');
+  $$('[data-blk]',stBox).forEach(blk=>{const all=$('.tall',blk),cs=$$('.tu',blk);
+   const upd=()=>{const n=cs.filter(x=>x.checked).length;all.checked=n===cs.length;$('.tcnt',blk).textContent=n===cs.length?cs.length:n+' de '+cs.length;cs.forEach(x=>x.checked?unsel.delete(x.dataset.u):unsel.add(x.dataset.u));};
+   all.onchange=()=>{cs.forEach(x=>x.checked=all.checked);upd();};cs.forEach(x=>x.onchange=upd);});};
+ drawG();drawSt();
+ // ---- tareas (una o varias) ----
+ const itBox=$('#tit',box);
+ const itemFields=(it,i)=>{
+  if(it.ty==='mix'){const tot=it.bl.reduce((a,b)=>a+b.n,0);
+   return it.bl.map((b,k)=>`<div class="btnrow" style="gap:6px;flex-wrap:wrap;align-items:center"><select data-f="th" data-k="${k}" style="${inpStyle};flex:1 1 150px;min-width:0">${optList(themes,b.th)}</select><select data-f="n" data-k="${k}" style="${inpStyle}" title="Cuántos">${optList([1,2,3,4,5,6,8,10].map(x=>[x,x+'×']),b.n)}</select><select data-f="lv" data-k="${k}" style="${inpStyle}" title="Nivel">${optList([1,2,3,4,5,6].map(x=>[x,'Nv '+x]),b.lv)}</select>${it.bl.length>1?`<button class="iconbtn sm" data-rb="${k}" aria-label="Quitar">🗑️</button>`:''}</div>`).join('')+`<div class="btnrow" style="align-items:center"><button class="btn sm ghost" data-addb="1">➕ Añadir otro tema</button><span class="pill">Total: ${tot} ejercicio${tot===1?'':'s'}</span>${tot>30?'<span class="err" style="font-weight:800">Máximo 30</span>':''}</div>`;}
+  if(it.ty==='est')return eo.length?`<label>Estudio<select data-f="es" style="${inpStyle};width:100%">${optList(eo,it.es||eo[0][0])}</select></label><p class="muted" style="margin:6px 0 0">El alumnado verá la línea principal del capítulo: primero la mira y luego la repite.</p>`:'<p class="muted">Todavía no tienes estudios. Créalos en 📓 Estudios.</p>';
+  if(it.ty==='lec'){const md=MODULES.find(x=>x.id===it.mo)||MODULES[0];return `<label>Módulo<select data-f="mo" style="${inpStyle};width:100%">${optList(mods,md.id)}</select></label><label>Lección<select data-f="le" style="${inpStyle};width:100%">${optList(md.lecciones.map(l=>[l.id,l.titulo]),it.le||md.lecciones[0].id)}</select></label>`;}
+  return `<label>Posiciones<select data-f="n" style="${inpStyle}">${optList([3,4,5,6,8].map(x=>[x,x]),it.n)}</select></label>`;};
+ const drawIt=()=>{
+  itBox.innerHTML=items.map((it,i)=>`<div class="card" style="padding:10px;border:2px solid var(--line);min-width:0;box-sizing:border-box" data-it="${i}"><div class="btnrow" style="align-items:center;gap:6px;flex-wrap:nowrap">${items.length>1?`<b style="white-space:nowrap">Tarea ${i+1}</b>`:''}<select data-f="ty" style="${inpStyle};flex:1;min-width:0">${optList([['mix','🧩 Ejercicios (puedes combinar temas)'],['esc','🔍 Escáner de amenazas'],['lec','📚 Una lección'],['est','📓 Un estudio mío']],it.ty)}</select>${items.length>1?`<button class="iconbtn sm" data-ri="${i}" aria-label="Quitar tarea">🗑️</button>`:''}</div><div class="itf" style="display:grid;gap:8px;margin-top:8px">${itemFields(it,i)}</div></div>`).join('');
+  $$('[data-it]',itBox).forEach(card=>{const i=+card.dataset.it,it=items[i];
+   const redo=()=>{$('.itf',card).innerHTML=itemFields(it,i);bind();};
+   const bind=()=>{
+    $$('.itf select[data-f]',card).forEach(s=>s.onchange=()=>{const f=s.dataset.f;
+     if(it.ty==='mix'&&(f==='th'||f==='n'||f==='lv')){const b=it.bl[+s.dataset.k];b[f]=f==='th'?s.value:+s.value;redo();}
+     else if(f==='n')it.n=+s.value;else if(f==='mo'){it.mo=s.value;it.le='';redo();}else it[f]=s.value;});
+    $$('[data-rb]',card).forEach(b=>b.onclick=()=>{it.bl.splice(+b.dataset.rb,1);redo();});
+    const ad=$('[data-addb]',card);if(ad)ad.onclick=()=>{const last=it.bl[it.bl.length-1],t0=themes.find(t=>!it.bl.some(b=>b.th===t[0]))||themes[0];it.bl.push({th:t0[0],n:3,lv:last?last.lv:2});redo();};};
+   $('select[data-f="ty"]',card).onchange=e=>{it.ty=e.target.value;redo();};   // el primer select es el del tipo
+   bind();
+   const rm=$('[data-ri]',card);if(rm)rm.onclick=()=>{items.splice(i,1);drawIt();};});};
+ $('#tadd',box).onclick=()=>{if(items.length>=6)return toast('Máximo 6 tareas a la vez');items.push(mkItem());drawIt();};
+ drawIt();
  $('#tmk',box).onclick=async()=>{
   const ti=$('#tti',box).value.trim();if(!ti)return toast('✍️ Escribe un título');
-  const ids=$$('.tu',stBox).filter(x=>x.checked).map(x=>x.dataset.u);if(!ids.length)return toast('👥 Elige al menos un alumno');
-  const ty=$('#tty',box).value;const now=Date.now();
-  const t={ti,k:ty,g:$('#tg',box).value,c:now,dl:now+7*864e5,s:Math.floor(Math.random()*1e6)};
-  if(ty==='mix'){const tot=bl.reduce((a,b)=>a+b.n,0);if(tot>30)return toast('Máximo 30 ejercicios por tarea');t.bl=bl.map(b=>({th:b.th,n:b.n,lv:b.lv}));}
-  else if(ty==='lec'){t.mod=$('#fmo',box).value;t.l=$('#fle',box).value;}
-  else if(ty==='est'){const [sid_,ci]=($('#fes',box)||{value:''}).value.split('|');const es=(DB.studies||[]).find(x=>x.id===sid_);if(!es)return toast('Elige un estudio');const pl=studyTaskPayload(es,+ci||0);if(!pl.steps.length)return toast('Ese capítulo no tiene jugadas');t.st=pl;}
-  else t.n=+$('#fn',box).value;
-  let id=rid()+rid();const btn=$('#tmk',box);btn.disabled=true;
+  const ids=[...new Set($$('.tu',stBox).filter(x=>x.checked).map(x=>x.dataset.u))];if(!ids.length)return toast('👥 Elige al menos un alumno');
+  const now=Date.now(),gtxt=groups.filter(g=>gSel.has(g)).join(', '),tasks=[];
+  for(let i=0;i<items.length;i++){const it=items[i],ty=it.ty;
+   const t={ti:items.length>1?`${ti} (${i+1}/${items.length})`:ti,k:ty,g:gtxt,c:now-i,dl:now+7*864e5,s:Math.floor(Math.random()*1e6)};
+   const pre=items.length>1?`Tarea ${i+1}: `:'';
+   if(ty==='mix'){const tot=it.bl.reduce((a,b)=>a+b.n,0);if(tot>30)return toast(pre+'máximo 30 ejercicios por tarea');t.bl=it.bl.map(b=>({th:b.th,n:b.n,lv:b.lv}));}
+   else if(ty==='lec'){const md=MODULES.find(x=>x.id===it.mo)||MODULES[0];t.mod=md.id;t.l=it.le||md.lecciones[0].id;}
+   else if(ty==='est'){const [sid_,ci]=(it.es||(eo[0]||[''])[0]).split('|');const es=(DB.studies||[]).find(x=>x.id===sid_);if(!es)return toast(pre+'elige un estudio');const pl=studyTaskPayload(es,+ci||0);if(!pl.steps.length)return toast(pre+'ese capítulo no tiene jugadas');t.st=pl;}
+   else t.n=+it.n;
+   tasks.push(t);}
+  const tid=tasks.map(()=>rid()+rid());const btn=$('#tmk',box);btn.disabled=true;
   try{
-   if(GMMODE){   // profesorado del Club: cada envío gasta 1 crédito (lo controla el administrador)
+   if(GMMODE){   // profesorado del Club: cada tarea enviada gasta 1 crédito (lo controla el administrador)
     const me=FB.S.user.uid;const cur=await RT.get('gm/'+me);
     if(!cur||cur.on!==true){toast('⛔ Tu acceso está desactivado','bad');btn.disabled=false;return;}
-    if((cur.u||0)>=(cur.q||0)){toast('🎟️ No te quedan créditos. Pídeselos a Manuel.','bad');btn.disabled=false;return;}
-    const nu=(cur.u||0)+1;await RT.put('gm/'+me+'/u',nu);id='g'+me+'_'+nu;
+    if((cur.u||0)+tasks.length>(cur.q||0)){toast(`🎟️ No te quedan créditos (necesitas ${tasks.length}). Pídeselos a Manuel.`,'bad');btn.disabled=false;return;}
+    const nu=(cur.u||0)+tasks.length;await RT.put('gm/'+me+'/u',nu);tasks.forEach((_,i)=>{tid[i]='g'+me+'_'+((cur.u||0)+1+i);});
     if(parentA()){const pa=parentA();pa.gmq=Object.assign(pa.gmq||{},cur,{u:nu});}
    }
-   const up={},ib={};ids.forEach((u,i)=>{up[u+'/'+id]=t;ib[u+'/t'+now.toString(36)+i]={k:'tarea',from:FB.S.user.uid,t:{'.sv':'timestamp'}};});
+   const up={},ib={};ids.forEach((u,i)=>{tasks.forEach((t,k)=>{up[u+'/'+tid[k]]=t;});ib[u+'/t'+now.toString(36)+i]={k:'tarea',from:FB.S.user.uid,t:{'.sv':'timestamp'}};});
    await RT.patch('tareas',up);
-   if(GMMODE)RT.patch('gm/'+FB.S.user.uid+'/log',{[id]:{ti:t.ti,c:now,dl:t.dl,ids}}).catch(()=>{});
-   try{await RT.patch('inbox',ib);}catch(e){}   // el aviso en directo (si falla, la tarea les sale al abrir la app)
-   toast(`📨 Tarea enviada a ${ids.length} alumno${ids.length===1?'':'s'}`,'ok');$('#tti',box).value='';loadRes();
+   if(GMMODE)RT.patch('gm/'+FB.S.user.uid+'/log',Object.fromEntries(tasks.map((t,k)=>[tid[k],{ti:t.ti,c:t.c,dl:t.dl,ids}]))).catch(()=>{});
+   try{await RT.patch('inbox',ib);}catch(e){}   // un único aviso por alumno (si falla, la tarea les sale al abrir la app)
+   toast(`📨 ${tasks.length>1?tasks.length+' tareas enviadas':'Tarea enviada'} a ${ids.length} alumno${ids.length===1?'':'s'}`,'ok');$('#tti',box).value='';loadRes();
   }catch(e){toast('❌ No se pudo enviar: '+(FB.msg?FB.msg(e):e.message),'bad');}
   btn.disabled=false;
  };
