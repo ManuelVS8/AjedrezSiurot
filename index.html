@@ -4205,6 +4205,27 @@ const EXAMPLE_PGN=`[Event "Mi primer estudio: Mate del pastor"]
 
 // ---------- lista de estudios ----------
 function ensureStudies(){DB.studies=DB.studies||[];if(!DB.studies.length&&!DB.studiesSeeded){DB.studiesSeeded=1;const r=studyFromPGN(EXAMPLE_PGN);if(r.study){DB.studies.push(r.study);}save();}return DB.studies;}
+// ---- formulario de capítulo: nombre, bando del tablero y tipo (como en Lichess) ----
+async function chapterForm(init){
+ const F=Object.assign({name:'',orient:'w',kind:'normal',lvl:4},init||{});
+ const id='cf'+Math.random().toString(36).slice(2,6);
+ const opt=(k,ic,t,d)=>`<div class="cfopt" data-k="${k}"><span class="cfic">${ic}</span><span><b>${t}</b><small>${d}</small></span></div>`;
+ const html=`<style>#${id} .cfopt{display:flex;gap:10px;align-items:center;padding:9px 12px;border:2px solid var(--line);border-radius:12px;margin:6px 0;cursor:pointer;text-align:left}#${id} .cfopt.on{border-color:#16a34a;background:#e9f9ee}#${id} .cfopt small{display:block;color:#6b7280;font-weight:600}#${id} .cflab{font-weight:800;font-size:.78rem;margin:12px 0 4px;color:#6b7280;text-transform:uppercase;letter-spacing:.03em}#${id} .cfic{font-size:1.5rem}</style>
+ <div id="${id}"><input class="cfname" placeholder="Nombre del capítulo" value="${esc(F.name)}" maxlength="60" style="width:100%;padding:10px;font-size:1rem;border:2px solid var(--line);border-radius:10px;font-family:inherit">
+ <div class="cflab">Tablero desde</div><div class="seg cfor"><button data-o="w">⚪ Blancas</button><button data-o="b">⚫ Negras</button></div>
+ <div class="cflab">Tipo de capítulo</div>${opt('normal','📖','Análisis','Se muestran las jugadas')}${opt('inter','🎯','Lección interactiva','Hay que encontrar las jugadas')}${opt('pc','🖥️','Práctica con el ordenador','Se juega contra el ordenador')}
+ <div class="cflv"><div class="cflab">Nivel del ordenador</div><div class="seg cflvl"><button data-l="2">Fácil</button><button data-l="4">Medio</button><button data-l="6">Difícil</button></div></div></div>`;
+ const pr=modal({title:init&&init.edit?'⚙️ Ajustes del capítulo':'➕ Nuevo capítulo',html,buttons:[{t:'Cancelar',cls:'ghost',v:false},{t:'Aceptar',v:true}]});
+ setTimeout(()=>{const root=document.getElementById(id);if(!root)return;
+  const paint=()=>{$$('.cfor button',root).forEach(b=>b.classList.toggle('on',b.dataset.o===F.orient));$$('.cfopt',root).forEach(o=>o.classList.toggle('on',o.dataset.k===F.kind));$$('.cflvl button',root).forEach(b=>b.classList.toggle('on',+b.dataset.l===+F.lvl));$('.cflv',root).style.display=F.kind==='pc'?'':'none';};
+  $('.cfname',root).oninput=e=>{F.name=e.target.value;};
+  $$('.cfor button',root).forEach(b=>b.onclick=()=>{F.orient=b.dataset.o;paint();});
+  $$('.cfopt',root).forEach(o=>o.onclick=()=>{F.kind=o.dataset.k;paint();});
+  $$('.cflvl button',root).forEach(b=>b.onclick=()=>{F.lvl=+b.dataset.l;paint();});
+  paint();setTimeout(()=>{const n=$('.cfname',root);if(n&&!init.edit)n.select();},60);},0);
+ const ok=await pr;if(!ok)return null;
+ return {name:(F.name||'').trim(),orient:F.orient,kind:F.kind,lvl:+F.lvl};
+}
 function viewStudies(m){
  const list=ensureStudies();
  m.innerHTML=`<div class="sectitle"><h2>📓 Estudios</h2><div class="btnrow"><button class="btn acc sm" id="snew">➕ Nuevo estudio</button><button class="btn ghost sm" id="simp">📥 Importar PGN</button></div></div>
@@ -4220,8 +4241,8 @@ function viewStudies(m){
   box.appendChild(d);});
  // implementación simple y robusta del cuadro de texto:
  $('#snew',m).onclick=async()=>{const t=await askText('Nuevo estudio','Título (por ejemplo: Apertura Italiana)','');if(!t)return;
-  const cn=await askText('Nombre del capítulo 1','Por ejemplo: Línea principal','Capítulo 1');
-  const st={id:sid(),title:t,created:today(),chapters:[{id:sid(),name:(cn||'').trim()||'Capítulo 1',fen:null,orient:'w',root:{c:'',ar:[],ch:[]}}]};DB.studies.push(st);save();go('estudio',{id:st.id,mode:'edit'});};
+  const f=await chapterForm({name:'Capítulo 1'});if(!f)return;
+  const st={id:sid(),title:t,created:today(),chapters:[{id:sid(),name:f.name||'Capítulo 1',fen:null,orient:f.orient,kind:f.kind,lvl:f.lvl,root:{c:'',ar:[],ch:[]}}]};DB.studies.push(st);save();go('estudio',{id:st.id,mode:'edit'});};
  $('#simp',m).onclick=()=>importDialog(()=>viewStudies((m.innerHTML='',m)));
 }
 function countNodes(nd){let c=0;for(const x of nd.ch)c+=1+countNodes(x);return c;}
@@ -4256,12 +4277,16 @@ function importDialog(done){
 function viewStudy(m,{id,ch:chIdx,mode:mode0}){
  const tok=VIEW;const st=(DB.studies||[]).find(s=>s.id===id);if(!st){go('estudios');return;}
  const {board,body,under}=trainerShell(m,'📓 '+esc(st.title),()=>go('estudios'));
- let ci=Math.max(0,Math.min(chIdx||0,st.chapters.length-1)),mode=mode0||'ver',pidx=[],arrowTool=false,sqTool=false,arrowCol='g',pickFrom=null,hintArrow=null,engArrow=null,errs=0,pdone=false,busy=false;
+ let ci=Math.max(0,Math.min(chIdx||0,st.chapters.length-1)),mode=mode0||'ver',pidx=[],arrowTool=false,sqTool=false,arrowCol='g',pickFrom=null,hintArrow=null,engArrow=null,errs=0,pdone=false,busy=false,pcPos=null,pcLast=null,pcOver=false,pcBusy=false,pcGen=0,pcMoves=[],pcRes=null;
  const chp=()=>st.chapters[ci];
+ const kind=()=>chp().kind||'normal';
+ const pcUser=()=>chp().orient==='b'?'b':'w';
+ const pcLv=()=>chp().lvl||4;
+ function defMode(m){if(m==='edit')return 'edit';const k=kind();if(k==='pc')return 'play';if(m==='play')return k==='inter'?'prac':'ver';if(k==='inter'&&m==='ver')return 'prac';return m;}
  const atIdx=ix=>{let n=chp().root;const out=[];for(const k of ix){n=n.ch[k];if(!n)break;out.push(n);}return out;};
  const curNode=()=>{const a=atIdx(pidx);return a.length?a[a.length-1]:chp().root;};
  const curPos=()=>{const p=new E.Pos(chp().fen||undefined);for(const n of atIdx(pidx))p.play(p.fromUci(n.uci));return p;};
- body.innerHTML=`<div class="seg" id="mseg"><button data-m="ver">👀 Ver</button><button data-m="edit">✏️ Editar</button><button data-m="prac">🎯 Practicar</button></div>
+ body.innerHTML=`<div class="seg" id="mseg"></div>
   <div class="btnrow" id="chips" style="gap:6px"></div>
   <div id="cmt"></div><div id="tools"></div>
   <div class="card" style="padding:10px"><div class="movelist tree" id="tree" style="max-height:230px;display:block;line-height:1.9"></div></div>
@@ -4273,13 +4298,54 @@ function viewStudy(m,{id,ch:chIdx,mode:mode0}){
  function back(){if(pidx.length){pidx=pidx.slice(0,-1);draw();}}
  $('#n0',under).onclick=()=>{pidx=[];draw();};$('#n1',under).onclick=back;$('#n2',under).onclick=fwd;$('#n3',under).onclick=()=>{let n=curNode(),ix=[...pidx];while(n.ch.length){ix.push(0);n=n.ch[0];}pidx=ix;draw();};
  $('#nf',under).onclick=()=>{board.orient=board.orient==='w'?'b':'w';const cc=chp();if(cc&&mode==='edit'){cc.orient=board.orient;save();}board.render();};
- $$('#mseg button',body).forEach(b=>b.onclick=()=>setMode(b.dataset.m));
- function setMode(mm){mode=mm;arrowTool=false;sqTool=false;pickFrom=null;board.pickSq=null;hintArrow=null;engArrow=null;errs=0;pdone=false;if(mm==='prac'){startPractice();}draw();}
+ function segRender(){const k=kind();const it=k==='pc'?[['play','🖥️ Jugar'],['edit','✏️ Editar']]:[['ver','👀 Ver'],['edit','✏️ Editar'],['prac','🎯 '+(k==='inter'?'Lección':'Practicar')]];const sg=$('#mseg',body);sg.innerHTML=it.map(([m,t])=>`<button data-m="${m}">${t}</button>`).join('');$$('button',sg).forEach(b=>b.onclick=()=>setMode(b.dataset.m));}
+ function setMode(mm){mode=mm;arrowTool=false;sqTool=false;pickFrom=null;board.pickSq=null;hintArrow=null;engArrow=null;errs=0;pdone=false;if(mm==='prac'){startPractice();}if(mm==='play')startPlay();draw();}
  function userColor(){return board.orient;}
  function startPractice(){pidx=[];errs=0;pdone=false;busy=false;oppMaybe();}
  function oppMaybe(){const p=curPos();if(curNode().ch.length===0){finishPractice();return;}if(p.turn!==userColor()){busy=true;setTimeout(()=>{if(!alive(tok)||mode!=='prac')return;pidx=[...pidx,0];busy=false;const pp=curPos();playSound(pp,pp.played[pp.played.length-1]);if(!curNode().ch.length)finishPractice();draw();},750);}}
  function finishPractice(){if(pdone)return;pdone=true;sound('ok');confetti(24);setTimeout(endPrac,900);}
- function nextChapter(){if(ci>=st.chapters.length-1)return;ci++;pidx=[];board.orient=chp().orient||'w';setMode('prac');}
+ function nextChapter(){if(ci>=st.chapters.length-1)return;ci++;pidx=[];board.orient=chp().orient||'w';setMode(kind()==='pc'?'play':'prac');}
+ // ---- práctica con el ordenador ----
+ function startPlay(){pcGen++;pcPos=new E.Pos(chp().fen||undefined);pcLast=null;pcOver=false;pcBusy=false;pcRes=null;pcMoves=[];setTimeout(pcNext,450);}
+ function pcUserMove(mv){if(pcBusy||pcOver||!pcPos||pcPos.turn!==pcUser())return;pcMoves.push(E.uci(mv));pcPos.play(mv);pcLast=mv;playSound(pcPos,mv);pcAfter();}
+ function pcMove(m){pcMoves.push(E.uci(m));pcPos.play(m);pcLast=m;playSound(pcPos,m);pcAfter();}
+ function pcAfter(){const s=pcPos.status();if(s&&s!=='jaque'){pcOver=true;draw();pcEnd(s);return;}draw();if(pcPos.turn!==pcUser())pcNext();}
+ async function pcNext(){
+  if(!alive(tok)||mode!=='play'||pcOver||!pcPos||pcPos.turn===pcUser()||pcBusy)return;
+  const g=pcGen;pcBusy=true;draw();
+  const [u]=await Promise.all([aiMove(pcPos.fen(),pcLv()),sleep(450)]);
+  if(!alive(tok)||g!==pcGen||mode!=='play')return;
+  pcBusy=false;let m=u&&pcPos.fromUci(u);if(!m){const L=pcPos.legal();m=L[0];}
+  if(m)pcMove(m);else{pcBusy=false;draw();}
+ }
+ function pcUndo(){if(pcBusy||!pcMoves.length)return;pcGen++;pcOver=false;pcRes=null;const n=pcPos.turn===pcUser()?2:1;pcMoves=pcMoves.slice(0,Math.max(0,pcMoves.length-n));
+  pcPos=new E.Pos(chp().fen||undefined);pcMoves.forEach(u=>{const mm=pcPos.fromUci(u);if(mm)pcPos.play(mm);});pcLast=pcPos.played.length?pcPos.played[pcPos.played.length-1]:null;draw();if(pcPos.turn!==pcUser())pcNext();}
+ async function pcEnd(s){
+  const win=s==='mate'&&pcPos.turn!==pcUser(),lose=s==='mate'&&!win;
+  const why={mate:'Jaque mate',ahogado:'Rey ahogado',material:'Material insuficiente',cincuenta:'Regla de las 50 jugadas',repeticion:'Triple repetición'}[s]||'';
+  const ttl=win?'🎉 ¡Has ganado!':lose?'😕 Has perdido':'🤝 Tablas';
+  pcRes=`<div class="fb ${win?'ok':lose?'bad':'info'}"><b>${ttl}</b> ${why}</div><div class="btnrow" style="gap:6px;margin-top:8px"><button class="btn sm ghost" id="pcre">↻ Reintentar</button>${ci<st.chapters.length-1?'<button class="btn sm" id="pcnx">Siguiente ▶</button>':''}</div>`;
+  if(win){sound('ok');confetti(24);}else sound(lose?'bad':'move');
+  draw();
+  await sleep(900);
+  if(!alive(tok)||mode!=='play'||!pcOver)return;
+  const hasNext=ci<st.chapters.length-1;
+  const rr=await modal({title:ttl,html:'<p style="margin:0;font-weight:700">'+esc(why)+'</p>',buttons:[{t:'↻ Reintentar',cls:'ghost',v:'re'},hasNext?{t:'Siguiente ▶',v:'next'}:{t:'Cerrar',v:null}]});
+  if(!alive(tok)||mode!=='play')return;
+  if(rr==='re'){startPlay();draw();}else if(rr==='next')nextChapter();
+ }
+ function drawPlay(){
+  const p=pcPos;if(!p)return;
+  board.hl=[];board.interactive=!pcOver&&!pcBusy&&p.turn===pcUser();board.movable=p.turn;board.premoveOK=false;board.legalFn=null;board.pickSq=null;
+  board.set(p,{last:pcLast});board.arrows=[];board.marks={};board.circles={};board.annotSave=null;board.render();
+  const lv={2:'fácil',4:'medio',6:'difícil'}[pcLv()]||'medio';
+  showCmt(pcOver?pcRes:(pcBusy?'<div class="fb info">🖥️ Piensa el ordenador…</div>':`<div class="fb info">Juegas con <b>${pcUser()==='w'?'blancas':'negras'}</b> contra el ordenador (nivel ${lv}).</div>`));
+  const b1=$('#pcre',body);if(b1)b1.onclick=()=>{startPlay();draw();};const b2=$('#pcnx',body);if(b2)b2.onclick=nextChapter;
+  $('#tools',body).innerHTML='<div class="btnrow" style="gap:6px"><button class="btn sm ghost" id="pund">↩ Deshacer</button><button class="btn sm ghost" id="prst">↻ Reiniciar</button></div>';
+  $('#pund',body).onclick=pcUndo;$('#prst',body).onclick=()=>{startPlay();draw();};
+  $('#acts',body).innerHTML='';$('#eng',body).innerHTML='';
+  ['#n0','#n1','#n2','#n3'].forEach(s=>{$(s,under).disabled=true;});
+ }
  async function endPrac(){
   if(!alive(tok)||mode!=='prac'||!pdone)return;
   const hasNext=ci<st.chapters.length-1;
@@ -4288,6 +4354,7 @@ function viewStudy(m,{id,ch:chIdx,mode:mode0}){
   if(rr==='re'){startPractice();draw();}else if(rr==='next')nextChapter();
  }
  board.onMove=mv=>{
+  if(mode==='play'){pcUserMove(mv);return;}
   const p=curPos();
   if(mode==='edit'){const nd=curNode();const u=E.uci(mv);let k=nd.ch.findIndex(x=>x.uci===u);if(k<0){nd.ch.push(newNode(mv,p.san(mv)));k=nd.ch.length-1;save();}pidx=[...pidx,k];playSound(p,mv);draw();return;}
   if(mode==='prac'){if(busy||pdone)return;const nd=curNode();const u=E.uci(mv);const k=nd.ch.findIndex(x=>x.uci===u);
@@ -4319,15 +4386,17 @@ function viewStudy(m,{id,ch:chIdx,mode:mode0}){
  }
  function draw(){
   const c=chp();const p=curPos();const nd=curNode();const last=pidx.length?p.played[p.played.length-1]:null;
+  segRender();$('#tree',body).parentNode.style.display=mode==='play'?'none':'';
   // modos
   $$('#mseg button',body).forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
   // capítulos
-  $('#chips',body).innerHTML=st.chapters.map((x,i)=>`<button class="btn sm ${i===ci?'':'ghost'}" data-c="${i}">${esc(x.name)}</button>`).join('')+(mode==='edit'?'<button class="btn sm ghost" id="cadd">➕ Capítulo</button><button class="btn sm ghost" id="cside">⇆ Cambiar bando</button><button class="btn sm ghost" id="cpos">🧩 Posición</button>':'')+`<span class="pill">${chp().orient==='b'?'♚ Juegas con negras':'♔ Juegas con blancas'}</span><button class="btn sm ghost" id="cfen">📋 Copiar FEN</button>`;
-  $$('#chips [data-c]',body).forEach(b=>b.onclick=()=>{ci=+b.dataset.c;pidx=[];board.orient=chp().orient||'w';setMode(mode==='prac'?'prac':mode);});
+  $('#chips',body).innerHTML=st.chapters.map((x,i)=>`<button class="btn sm ${i===ci?'':'ghost'}" data-c="${i}">${esc(x.name)}</button>`).join('')+(mode==='edit'?'<button class="btn sm ghost" id="cadd">➕ Capítulo</button><button class="btn sm ghost" id="cset">⚙️ Ajustes</button><button class="btn sm ghost" id="cpos">🧩 Posición</button>':'')+`<span class="pill">${chp().orient==='b'?'♚ Juegas con negras':'♔ Juegas con blancas'}</span><button class="btn sm ghost" id="cfen">📋 Copiar FEN</button>`;
+  $$('#chips [data-c]',body).forEach(b=>b.onclick=()=>{ci=+b.dataset.c;pidx=[];board.orient=chp().orient||'w';setMode(defMode(mode));});
   if($('#cadd',body))$('#cadd',body).onclick=addChapter;
-  if($('#cside',body))$('#cside',body).onclick=()=>{chp().orient=chp().orient==='b'?'w':'b';board.orient=chp().orient;save();draw();};
+  if($('#cset',body))$('#cset',body).onclick=async()=>{const c=chp();const f=await chapterForm({name:c.name,orient:c.orient||'w',kind:c.kind||'normal',lvl:c.lvl||4,edit:1});if(!f)return;c.name=f.name||c.name;c.orient=f.orient;c.kind=f.kind;c.lvl=f.lvl;board.orient=f.orient;save();draw();};
   if($('#cpos',body))$('#cpos',body).onclick=async()=>{const f=await boardSetup(chp().fen||START_FEN);if(!f)return;if(chp().root.ch.length&&!(await confirmModal('¿Cambiar la posición?','Se borrarán las jugadas de este capítulo.','Cambiar','Cancelar',true)))return;chp().fen=f;chp().root={c:'',ar:[],ch:[]};pidx=[];save();draw();};
   if($('#cfen',body))$('#cfen',body).onclick=async()=>{const f=curPos().fen();try{await navigator.clipboard.writeText(f);toast('📋 FEN copiado','ok');}catch(e){await askText('Copia este FEN (Ctrl+C)','',f);}};
+  if(mode==='play'){drawPlay();return;}
   // tablero
   board.hl=[];board.interactive=(mode==='edit')||(mode==='prac'&&!pdone&&!busy&&p.turn===userColor());board.movable=p.turn;board.premoveOK=false;board.legalFn=null;
   board.set(p,{last});drawArrows();board.annotSave=(mode==='edit'&&!arrowTool&&!sqTool)?annot:null;board.render();
@@ -4361,6 +4430,7 @@ function viewStudy(m,{id,ch:chIdx,mode:mode0}){
    $('#phint',tools).onclick=()=>{const nd2=curNode();if(busy||pdone||!nd2.ch[0])return;const bm=curPos().fromUci(nd2.ch[0].uci);hintArrow=[bm.from,bm.to,'o'];draw();};
    $('#prst',tools).onclick=()=>{startPractice();draw();};
   }else tools.innerHTML='';
+  if(mode==='edit'&&kind()==='pc')tools.insertAdjacentHTML('afterbegin','<div class="muted" style="font-weight:700;font-size:.85rem;margin-bottom:6px">🖥️ Solo cuenta la posición inicial. Móntala con 🧩 Posición.</div>');
   // árbol
   const tr=$('#tree',body);tr.innerHTML=(c.root.ch.length?treeHTML(c.root,[],c.fen,true):'<span class="muted">Sin jugadas todavía.</span>');
   $$('.mv',tr).forEach(sp=>sp.onclick=()=>{if(mode==='prac')return;pidx=sp.dataset.p.split('.').map(Number);draw();});
@@ -4375,12 +4445,12 @@ function viewStudy(m,{id,ch:chIdx,mode:mode0}){
   $('#n0',under).disabled=!pidx.length||mode==='prac';$('#n1',under).disabled=!pidx.length||mode==='prac';$('#n2',under).disabled=!nd.ch.length||mode==='prac';$('#n3',under).disabled=!nd.ch.length||mode==='prac';
  }
  async function addChapter(){
-  const r=await modal({title:'➕ Nuevo capítulo',html:'<p class="muted" style="margin:0 0 8px">¿Desde qué posición empieza?</p>',buttons:[{t:'Cancelar',cls:'ghost',v:null},{t:'Posición actual',cls:'ghost',v:'cur'},{t:'Pegar FEN',cls:'ghost',v:'fen'},{t:'Montar posición',cls:'ghost',v:'set'},{t:'Inicial',v:'ini'}]});
+  const f=await chapterForm({name:'Capítulo '+(st.chapters.length+1),orient:board.orient});if(!f)return;
+  const r=await modal({title:'📍 Posición inicial',html:'<p class="muted" style="margin:0 0 8px">¿Desde qué posición empieza?</p>',buttons:[{t:'Cancelar',cls:'ghost',v:null},{t:'Posición actual',cls:'ghost',v:'cur'},{t:'Pegar FEN',cls:'ghost',v:'fen'},{t:'Montar posición',cls:'ghost',v:'set'},{t:'Inicial',v:'ini'}]});
   if(!r)return;let fen=null;
   if(r==='cur')fen=curPos().fen();else if(r==='fen'){const f=await askText('Pega el FEN','rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1','');if(!f)return;try{new E.Pos(f);fen=f;}catch(e){toast('FEN no válido');return;}}
   else if(r==='set'){fen=await boardSetup(curPos().fen());if(!fen)return;}
-  const nm=await askText('Nombre del capítulo','Capítulo '+(st.chapters.length+1),'Capítulo '+(st.chapters.length+1));if(!nm)return;
-  st.chapters.push({id:sid(),name:nm,fen,orient:board.orient,root:{c:'',ar:[],ch:[]}});ci=st.chapters.length-1;pidx=[];save();setMode('edit');
+  st.chapters.push({id:sid(),name:f.name||'Capítulo '+(st.chapters.length+1),fen,orient:f.orient,kind:f.kind,lvl:f.lvl,root:{c:'',ar:[],ch:[]}});ci=st.chapters.length-1;pidx=[];board.orient=f.orient;save();setMode('edit');
  }
  async function engine(){
   const el=$('#eng',body);if(!SF.ok){el.innerHTML='<div class="fb bad">Stockfish no está disponible (falta la carpeta <b>stockfish</b> junto al HTML).</div>';return;}
@@ -4393,8 +4463,8 @@ function viewStudy(m,{id,ch:chIdx,mode:mode0}){
   const q=new E.Pos(p.fen());const sans=[];for(const u of L.pv.slice(0,5)){const mm=q.fromUci(u);if(!mm)break;sans.push(E.sanES(q.san(mm)));q.play(mm);}
   el.innerHTML=`<div class="fb info">🖥️ <b>Eval ${evTxt(cpw)}</b> · Mejor jugada: <b>${E.sanES(p.san(bm))}</b> (flecha azul)<br><span class="muted">Línea: ${sans.join(' ')}</span></div>`;drawArrows();board.render();
  }
- board.orient=chp().orient||'w';
- draw();if(mode==='prac')startPractice();
+ board.orient=chp().orient||'w';mode=defMode(mode);
+ if(mode==='play')startPlay();draw();if(mode==='prac')startPractice();
 }
 // ---------- partidas guardadas ----------
 function botOf(g){return g.level&&BOTS[g.level-1]?BOTS[g.level-1]:{emoji:g.local?'👥':g.online?'🌐':'📥',nombre:g.name||'Partida importada',desc:'',xp:0};}
