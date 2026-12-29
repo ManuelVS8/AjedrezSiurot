@@ -4415,6 +4415,8 @@ function viewStudy(m,{id,ch:chIdx,mode:mode0}){
   }else{
    showCmt(nd.c||c.root.c&&!pidx.length?`<div class="card" style="border-left:6px solid #6d4c9f;padding:12px;line-height:1.45">${esc(pidx.length?nd.c:c.root.c)}</div>`:`<div class="muted" style="font-weight:700;padding:4px">${c.root.ch.length?(pidx.length?'Sin comentario en esta jugada.':'Pulsa ▶ para empezar. Flechas ← → del teclado también sirven.'):'Este capítulo está vacío. Cambia a ✏️ Editar y juega las jugadas en el tablero.'}</div>`);
   }
+  if(mode==='ver'&&pidx.length&&!nd.ch.length){const hn=ci<st.chapters.length-1;$('#cmt',body).insertAdjacentHTML('beforeend',`<div class="fb ok" style="margin-top:6px">🏁 <b>Fin del capítulo</b></div><div class="btnrow" style="gap:6px;margin-top:8px"><button class="btn sm ghost" id="vre">↻ Repetir</button>${hn?'<button class="btn sm" id="vnx">Siguiente ▶</button>':''}</div>`);
+   const v1=$('#vre',body);if(v1)v1.onclick=()=>{pidx=[];draw();};const v2=$('#vnx',body);if(v2)v2.onclick=()=>{ci++;pidx=[];board.orient=chp().orient||'w';setMode(defMode('ver'));};}
   // herramientas edición
   const tools=$('#tools',body);
   if(mode==='edit'){
