@@ -2493,7 +2493,7 @@ function applyLook(){
 }
 class Board{
  constructor(el){
-  this.el=el;this.orient='w';this.pos=null;this.sel=-1;this.hl=[];this.last=null;this.arrows=[];this.stars=[];
+  this.el=el;this.orient='w';this.pos=null;this.sel=-1;this.hl=[];this.last=null;this.arrows=[];this.stars=[];this.uArrows=[];this.uCircles={};this.circles=null;this.annotSave=null;this._ag=null;this._abortDrag=null;
   this.interactive=false;this.marks=null;this.movable='w';this.onMove=null;this.legalFn=null;this.autoQueen=false;this.targets=null;this.premoveOK=false;this.premove=null;
   el.classList.add('board');el.innerHTML='';this.sqs=[];
   for(let i=0;i<64;i++){const d=document.createElement('div');d.className='sq';el.appendChild(d);this.sqs.push(d);}
@@ -2503,7 +2503,7 @@ class Board{
  }
  sqAt(i){return this.orient==='w'?i:63-i;}
  dispOf(s){return this.orient==='w'?s:63-s;}
- set(pos,opts){opts=opts||{};this.pos=pos;this.sel=-1;this.targets=null;if('last' in opts)this.last=opts.last;this.render();if(opts.anim&&this.last)this._animate(this.last.from,this.last.to);}
+ set(pos,opts){opts=opts||{};this.pos=pos;this.sel=-1;this.uArrows=[];this.uCircles={};this._ag=null;this.targets=null;if('last' in opts)this.last=opts.last;this.render();if(opts.anim&&this.last)this._animate(this.last.from,this.last.to);}
  render(){
   if(!this.pos)return;const chk=this.pos.inCheck()?this.pos.kingSq(this.pos.turn):-1;
   for(let i=0;i<64;i++){
@@ -2525,12 +2525,15 @@ class Board{
   let s='<defs>';const cols={g:'#15a34a',o:'#f59e0b',b:'#2563eb',r:'#dc2626'};
   for(const k in cols)s+=`<marker id="ah${k}${this._uid||(this._uid=Math.random().toString(36).slice(2,7))}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${cols[k]}" fill-opacity=".6"/></marker>`;
   s+='</defs>';
-  for(const a of this.arrows){
+  const prev=this._ag&&this._ag.to!==this._ag.from?[[this._ag.from,this._ag.to,this._ag.col]]:[];
+  for(const a of [...this.arrows,...this.uArrows,...prev]){
    const from=typeof a[0]==='string'?E.sqIndex(a[0]):a[0],to=typeof a[1]==='string'?E.sqIndex(a[1]):a[1],col=a[2]||'g';
    const d1=this.dispOf(from),d2=this.dispOf(to);const x1=(d1&7)+.5,y1=(d1>>3)+.5,x2=(d2&7)+.5,y2=(d2>>3)+.5;
    const L=Math.hypot(x2-x1,y2-y1),k=(L-.38)/L;
    s+=`<line x1="${x1}" y1="${y1}" x2="${x1+(x2-x1)*k}" y2="${y1+(y2-y1)*k}" stroke="${cols[col]}" stroke-width=".17" stroke-linecap="round" opacity=".6" marker-end="url(#ah${col}${this._uid})"/>`;
   }
+  const circ=Object.assign({},this.circles||{},this.uCircles);if(this._ag&&this._ag.to===this._ag.from)circ[this._ag.from]=this._ag.col;
+  for(const k in circ){const d=this.dispOf(+k);s+=`<circle cx="${(d&7)+.5}" cy="${(d>>3)+.5}" r=".43" fill="none" stroke="${cols[circ[k]]||cols.g}" stroke-width=".075" opacity=".78"/>`;}
   this.svg.innerHTML=s;
  }
  _animate(from,to){
@@ -2545,6 +2548,7 @@ class Board{
  _sqFromXY(x,y){const r=this.el.getBoundingClientRect();const c=Math.floor((x-r.left)/r.width*8),w=Math.floor((y-r.top)/r.height*8);if(c<0||c>7||w<0||w>7)return -1;return this.sqAt(w*8+c);}
  _down(e){
   if(this.pickSq&&this.pos){const s0=this._sqFromXY(e.clientX,e.clientY);if(s0>=0){e.preventDefault();this.pickSq(s0);}return;}
+  if(this.pos&&this._annotDown(e))return;
   if(!this.interactive||!this.pos)return;const s=this._sqFromXY(e.clientX,e.clientY);if(s<0)return;
   e.preventDefault();
   if(this.pos.turn!==this.movable){if(this.premoveOK)this._preDown(s);return;}
@@ -2573,9 +2577,51 @@ class Board{
   let moved=false;const sx=e.clientX,sy=e.clientY;
   const place=(x,y)=>{g.style.left=x+'px';g.style.top=y+'px';};place(sx,sy);g.style.visibility='hidden';
   const mv=ev=>{if(!moved&&Math.hypot(ev.clientX-sx,ev.clientY-sy)>6){moved=true;g.style.visibility='';const c=this.sqs[this.dispOf(s)].querySelector('.pc');if(c)c.classList.add('lift');}if(moved)place(ev.clientX,ev.clientY);};
-  const up=ev=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);g.remove();
+  const up=ev=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);g.remove();this._abortDrag=null;
    if(!moved)return;const t=this._sqFromXY(ev.clientX,ev.clientY);
    if(t>=0&&t!==s&&this.targets&&this.targets.has(t))this._try(s,t,true);else this.render();};
+  window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+  this._abortDrag=()=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);g.remove();this._abortDrag=null;};
+ }
+ // ---- Flechas y círculos al estilo Lichess ----
+ // PC: botón derecho (+arrastrar = flecha, sin arrastrar = círculo); Ctrl rojo, Alt azul, Alt Gr amarillo; clic izquierdo + Ctrl/Alt/Alt Gr marca la casilla.
+ // Móvil: mantener pulsada una casilla la marca; si sin soltar arrastras a otra casilla, dibuja la flecha. Un clic normal borra los dibujos.
+ _hasAnnot(){return this.uArrows.length>0||Object.keys(this.uCircles).length>0;}
+ _clearAnnot(){if(!this._hasAnnot())return;this.uArrows=[];this.uCircles={};this._arrows();}
+ _annotCol(e){if(e.getModifierState&&e.getModifierState('AltGraph'))return 'o';if(e.ctrlKey)return 'r';if(e.altKey)return 'b';return 'g';}
+ _annotCommit(f,t,col){
+  if(this.annotSave){if(f===t)this.annotSave.circle(f,col);else this.annotSave.arrow(f,t,col);return;}
+  if(f===t){if(this.uCircles[f]===col)delete this.uCircles[f];else this.uCircles[f]=col;}
+  else{const k=this.uArrows.findIndex(a=>a[0]===f&&a[1]===t);if(k>=0&&this.uArrows[k][2]===col)this.uArrows.splice(k,1);else if(k>=0)this.uArrows[k][2]=col;else this.uArrows.push([f,t,col]);}
+  this._arrows();
+ }
+ _annotDown(e){
+  if(e.pointerType==='touch'||e.pointerType==='pen'){this._touchAnnot(e);return false;}
+  const s=this._sqFromXY(e.clientX,e.clientY);if(s<0)return false;
+  const mod=e.ctrlKey||e.altKey||(e.getModifierState&&e.getModifierState('AltGraph'));
+  if(e.button===2){e.preventDefault();this._annotMouse(s,this._annotCol(e));return true;}
+  if(e.button===0&&mod){e.preventDefault();this._annotCommit(s,s,this._annotCol(e));return true;}
+  if(e.button===0)this._clearAnnot();
+  return false;
+ }
+ _annotMouse(s,col){
+  this._ag={from:s,to:s,col};this._arrows();
+  const mv=ev=>{if(!this._ag)return;const t=this._sqFromXY(ev.clientX,ev.clientY);if(t>=0&&t!==this._ag.to){this._ag.to=t;this._arrows();}};
+  const up=ev=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);const a=this._ag;this._ag=null;
+   if(a&&ev.type==='pointerup')this._annotCommit(a.from,a.to,a.col);else this._arrows();};
+  window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+ }
+ _touchAnnot(e){
+  const s=this._sqFromXY(e.clientX,e.clientY);if(s<0)return;
+  const g={x:e.clientX,y:e.clientY,id:e.pointerId,on:false,moved:false};
+  g.t=setTimeout(()=>{if(g.moved)return;g.on=true;if(this._abortDrag)this._abortDrag();this.sel=-1;this.targets=null;this._ag={from:s,to:s,col:'g'};this.render();try{if(navigator.vibrate)navigator.vibrate(12);}catch(_){}},300);
+  const end=()=>{clearTimeout(g.t);window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);};
+  const mv=ev=>{if(ev.pointerId!==g.id)return;
+   if(g.on){if(!this._ag)return;const t=this._sqFromXY(ev.clientX,ev.clientY);if(t>=0&&t!==this._ag.to){this._ag.to=t;this._arrows();}}
+   else if(Math.hypot(ev.clientX-g.x,ev.clientY-g.y)>10){g.moved=true;clearTimeout(g.t);}};
+  const up=ev=>{if(ev.pointerId!==g.id)return;end();
+   if(g.on){const a=this._ag;this._ag=null;if(a&&ev.type==='pointerup')this._annotCommit(a.from,a.to,a.col);else this._arrows();}
+   else if(ev.type==='pointerup'&&!g.moved)this._clearAnnot();};
   window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
  }
  async _try(from,to,dragged){
@@ -4174,7 +4220,8 @@ function viewStudies(m){
   box.appendChild(d);});
  // implementación simple y robusta del cuadro de texto:
  $('#snew',m).onclick=async()=>{const t=await askText('Nuevo estudio','Título (por ejemplo: Apertura Italiana)','');if(!t)return;
-  const st={id:sid(),title:t,created:today(),chapters:[{id:sid(),name:'Capítulo 1',fen:null,orient:'w',root:{c:'',ar:[],ch:[]}}]};DB.studies.push(st);save();go('estudio',{id:st.id,mode:'edit'});};
+  const cn=await askText('Nombre del capítulo 1','Por ejemplo: Línea principal','Capítulo 1');
+  const st={id:sid(),title:t,created:today(),chapters:[{id:sid(),name:(cn||'').trim()||'Capítulo 1',fen:null,orient:'w',root:{c:'',ar:[],ch:[]}}]};DB.studies.push(st);save();go('estudio',{id:st.id,mode:'edit'});};
  $('#simp',m).onclick=()=>importDialog(()=>viewStudies((m.innerHTML='',m)));
 }
 function countNodes(nd){let c=0;for(const x of nd.ch)c+=1+countNodes(x);return c;}
@@ -4231,7 +4278,15 @@ function viewStudy(m,{id,ch:chIdx,mode:mode0}){
  function userColor(){return board.orient;}
  function startPractice(){pidx=[];errs=0;pdone=false;busy=false;oppMaybe();}
  function oppMaybe(){const p=curPos();if(curNode().ch.length===0){finishPractice();return;}if(p.turn!==userColor()){busy=true;setTimeout(()=>{if(!alive(tok)||mode!=='prac')return;pidx=[...pidx,0];busy=false;const pp=curPos();playSound(pp,pp.played[pp.played.length-1]);if(!curNode().ch.length)finishPractice();draw();},750);}}
- function finishPractice(){if(pdone)return;pdone=true;sound('ok');confetti(24);}
+ function finishPractice(){if(pdone)return;pdone=true;sound('ok');confetti(24);setTimeout(endPrac,900);}
+ function nextChapter(){if(ci>=st.chapters.length-1)return;ci++;pidx=[];board.orient=chp().orient||'w';setMode('prac');}
+ async function endPrac(){
+  if(!alive(tok)||mode!=='prac'||!pdone)return;
+  const hasNext=ci<st.chapters.length-1;
+  const rr=await modal({title:'🎉 ¡Capítulo completado!',html:'<p style="margin:0;font-weight:700">'+esc(chp().name)+'</p>',buttons:[{t:'↻ Reintentar',cls:'ghost',v:'re'},hasNext?{t:'Siguiente ▶',v:'next'}:{t:'Cerrar',v:null}]});
+  if(!alive(tok)||mode!=='prac')return;
+  if(rr==='re'){startPractice();draw();}else if(rr==='next')nextChapter();
+ }
  board.onMove=mv=>{
   const p=curPos();
   if(mode==='edit'){const nd=curNode();const u=E.uci(mv);let k=nd.ch.findIndex(x=>x.uci===u);if(k<0){nd.ch.push(newNode(mv,p.san(mv)));k=nd.ch.length-1;save();}pidx=[...pidx,k];playSound(p,mv);draw();return;}
@@ -4240,12 +4295,16 @@ function viewStudy(m,{id,ch:chIdx,mode:mode0}){
    errs=0;hintArrow=null;pidx=[...pidx,k];playSound(p,mv);if(!curNode().ch.length){finishPractice();}else oppMaybe();draw();}
  };
  function showCmt(h){$('#cmt',body).innerHTML=h;}
+ const annot={
+  arrow(f,t,c){const nd=curNode(),a=E.sqName(f),b=E.sqName(t),L=nd.ar=nd.ar||[],k=L.findIndex(x=>x[0]===a&&x[1]===b);if(k>=0&&(L[k][2]||'g')===c)L.splice(k,1);else if(k>=0)L[k][2]=c;else L.push([a,b,c]);save();draw();},
+  circle(s,c){const nd=curNode(),n=E.sqName(s),L=nd.sq=nd.sq||[],k=L.findIndex(x=>x.split(':')[0]===n&&x.indexOf(':')>0);if(k>=0&&L[k]===n+':'+c)L.splice(k,1);else if(k>=0)L[k]=n+':'+c;else L.push(n+':'+c);save();draw();}
+ };
  function drawArrows(){
   const nd=curNode();const A=[];
   if(mode!=='prac'||pdone)(nd.ar||[]).forEach(a=>A.push([E.sqIndex(a[0]),E.sqIndex(a[1]),a[2]||'g']));
   if(hintArrow)A.push(hintArrow);if(engArrow)A.push(engArrow);
   board.arrows=A;
-  board.marks={};if(mode!=='prac'||pdone)(nd.sq||[]).forEach(q=>{board.marks[E.sqIndex(q)]='mk-sel';});
+  board.marks={};board.circles={};if(mode!=='prac'||pdone)(nd.sq||[]).forEach(q=>{const [n,c]=q.split(':');if(c)board.circles[E.sqIndex(n)]=c;else board.marks[E.sqIndex(n)]='mk-sel';});
  }
  function treeHTML(parent,idxs,fen,first,onlyIdx){
   let s='';const p=new E.Pos(fen||undefined);let needNum=first,cur=parent,ci2=idxs,lvl0=true;const curKey=pidx.join('.');
@@ -4271,7 +4330,7 @@ function viewStudy(m,{id,ch:chIdx,mode:mode0}){
   if($('#cfen',body))$('#cfen',body).onclick=async()=>{const f=curPos().fen();try{await navigator.clipboard.writeText(f);toast('📋 FEN copiado','ok');}catch(e){await askText('Copia este FEN (Ctrl+C)','',f);}};
   // tablero
   board.hl=[];board.interactive=(mode==='edit')||(mode==='prac'&&!pdone&&!busy&&p.turn===userColor());board.movable=p.turn;board.premoveOK=false;board.legalFn=null;
-  board.set(p,{last});drawArrows();board.render();
+  board.set(p,{last});drawArrows();board.annotSave=(mode==='edit'&&!arrowTool&&!sqTool)?annot:null;board.render();
   if(mode==='edit'&&arrowTool){board.pickSq=s=>{const nm=E.sqName(s);if(!pickFrom){pickFrom=nm;board.hl=[s];board.render();}else{const a=pickFrom;pickFrom=null;board.hl=[];if(a===nm){board.render();return;}const L=nd.ar=nd.ar||[];const k=L.findIndex(x=>x[0]===a&&x[1]===nm);if(k>=0)L.splice(k,1);else L.push([a,nm,arrowCol]);save();draw();}};}else if(mode==='edit'&&sqTool){board.pickSq=s=>{const nm=E.sqName(s);const L=nd.sq=nd.sq||[];const k=L.indexOf(nm);if(k>=0)L.splice(k,1);else L.push(nm);save();draw();};}else board.pickSq=null;
   // comentario
   if(mode==='edit'){const nags=['!','?','!!','??','!?','?!'];
@@ -4280,7 +4339,7 @@ function viewStudy(m,{id,ch:chIdx,mode:mode0}){
    const ct=$('#ctx',body);ct.oninput=()=>{nd.c=ct.value;save();};
    $$('[data-nag]',body).forEach(b=>b.onclick=()=>{const g=b.dataset.nag;nd.nag=(nd.nag||[]).includes(g)?[]:[g];save();draw();});
   }else if(mode==='prac'){
-   if(pdone)showCmt(`<div class="fb ok">🎉 <b>¡Capítulo completado!</b> Has repetido toda la línea.</div>`+(nd.c?`<div class="fb info" style="margin-top:6px">${esc(nd.c)}</div>`:''));
+   if(pdone){showCmt(`<div class="fb ok">🎉 <b>¡Capítulo completado!</b></div>`+(nd.c?`<div class="fb info" style="margin-top:6px">${esc(nd.c)}</div>`:'')+`<div class="btnrow" style="gap:6px;margin-top:8px"><button class="btn sm ghost" id="pre">↻ Reintentar</button>${ci<st.chapters.length-1?'<button class="btn sm" id="pnx">Siguiente ▶</button>':''}</div>`);const b1=$('#pre',body);if(b1)b1.onclick=()=>{startPractice();draw();};const b2=$('#pnx',body);if(b2)b2.onclick=nextChapter;}
    else if(!pidx.length)showCmt(`<div class="fb info">Juegas con <b>${userColor()==='w'?'blancas':'negras'}</b>. Repite las jugadas del estudio. ${c.root.c?esc(c.root.c):''}</div>`);
    else showCmt(nd.c?`<div class="fb ok">✅ ${nagStr(nd)} ${esc(nd.c)}</div>`:'<div class="fb ok">✅ ¡Bien!</div>');
   }else{
