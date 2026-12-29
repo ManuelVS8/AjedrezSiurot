@@ -2587,7 +2587,7 @@ class Board{
  // PC: botón derecho (+arrastrar = flecha, sin arrastrar = círculo); Ctrl rojo, Alt azul, Alt Gr amarillo; clic izquierdo + Ctrl/Alt/Alt Gr marca la casilla.
  // Móvil: mantener pulsada una casilla la marca; si sin soltar arrastras a otra casilla, dibuja la flecha. Un clic normal borra los dibujos.
  _hasAnnot(){return this.uArrows.length>0||Object.keys(this.uCircles).length>0;}
- _clearAnnot(){if(!this._hasAnnot())return;this.uArrows=[];this.uCircles={};this._arrows();}
+ _clearAnnot(){if(this.annotSave&&this.annotSave.clear)this.annotSave.clear();if(!this._hasAnnot())return;this.uArrows=[];this.uCircles={};this._arrows();}
  _annotCol(e){if(e.getModifierState&&e.getModifierState('AltGraph'))return 'o';if(e.ctrlKey)return 'r';if(e.altKey)return 'b';return 'g';}
  _annotCommit(f,t,col){
   if(this.annotSave){if(f===t)this.annotSave.circle(f,col);else this.annotSave.arrow(f,t,col);return;}
@@ -4373,14 +4373,15 @@ function viewStudy(m,{id,ch:chIdx,mode:mode0}){
  function showCmt(h){$('#cmt',body).innerHTML=h;}
  const annot={
   arrow(f,t,c){const nd=curNode(),a=E.sqName(f),b=E.sqName(t),L=nd.ar=nd.ar||[],k=L.findIndex(x=>x[0]===a&&x[1]===b);if(k>=0&&(L[k][2]||'g')===c)L.splice(k,1);else if(k>=0)L[k][2]=c;else L.push([a,b,c]);save();draw();},
+  clear(){const nd=curNode();if((nd.ar&&nd.ar.length)||(nd.sq&&nd.sq.length)){nd.ar=[];nd.sq=[];save();drawArrows();board._arrows();}},
   circle(s,c){const nd=curNode(),n=E.sqName(s),L=nd.sq=nd.sq||[],k=L.findIndex(x=>x.split(':')[0]===n&&x.indexOf(':')>0);if(k>=0&&L[k]===n+':'+c)L.splice(k,1);else if(k>=0)L[k]=n+':'+c;else L.push(n+':'+c);save();draw();}
  };
  function drawArrows(){
   const nd=curNode();const A=[];
-  if(mode!=='prac'||pdone)(nd.ar||[]).forEach(a=>A.push([E.sqIndex(a[0]),E.sqIndex(a[1]),a[2]||'g']));
+  if(mode!=='prac'||pdone||kind()==='inter')(nd.ar||[]).forEach(a=>A.push([E.sqIndex(a[0]),E.sqIndex(a[1]),a[2]||'g']));
   if(hintArrow)A.push(hintArrow);if(engArrow)A.push(engArrow);
   board.arrows=A;
-  board.marks={};board.circles={};if(mode!=='prac'||pdone)(nd.sq||[]).forEach(q=>{const [n,c]=q.split(':');if(c)board.circles[E.sqIndex(n)]=c;else board.marks[E.sqIndex(n)]='mk-sel';});
+  board.marks={};board.circles={};if(mode!=='prac'||pdone||kind()==='inter')(nd.sq||[]).forEach(q=>{const [n,c]=q.split(':');if(c)board.circles[E.sqIndex(n)]=c;else board.marks[E.sqIndex(n)]='mk-sel';});
  }
  function treeHTML(parent,idxs,fen,first,onlyIdx){
   let s='';const p=new E.Pos(fen||undefined);let needNum=first,cur=parent,ci2=idxs,lvl0=true;const curKey=pidx.join('.');
