@@ -4939,14 +4939,14 @@ function studyTaskPayload(st,ci){
   steps.push(stp);p.play(mv);n=c;}
  return {n:st.title+' · '+ch.name,idea:(ch.root&&ch.root.c)||'Mira la línea con atención y repítela.',lado:ch.orient||'w',fen,mv0,steps};
 }
-function studyTaskLesson(t){const p=t.st;const S=p.steps||[];
- return {id:'est',titulo:p.n,xp:0,pasos:[{t:'opening',tag:'📓 Estudio',n:p.n,idea:p.idea,lado:p.lado||'w',fen:p.fen,mv0:p.mv0,
-  moves:S.map(x=>x.m),why:S.map(x=>x.w),arr:S.map(x=>x.a||null),sq:S.map(x=>x.q||null)}]};
+function studyTaskLesson(t){const L=t.sts&&t.sts.length?t.sts:[t.st];
+ return {id:'est',titulo:L.length>1?t.ti:L[0].n,xp:0,pasos:L.map(p=>{const S=p.steps||[];return {t:'opening',tag:'📓 Estudio',n:p.n,idea:p.idea,lado:p.lado||'w',fen:p.fen,mv0:p.mv0,
+  moves:S.map(x=>x.m),why:S.map(x=>x.w),arr:S.map(x=>x.a||null),sq:S.map(x=>x.q||null)};})};
 }
 function tkSum(t){
  if(t.k==='mix')return (t.bl||[]).map(b=>{const T=THEME_OF(b.th);return `${b.n}× ${T.icono} ${T.nombre} (nivel ${b.lv})`;}).join(' · ');
  if(t.k==='lec'){const md=MODULES.find(x=>x.id===t.mod),l=md&&md.lecciones.find(x=>x.id===t.l);return `📚 Lección: ${l?l.titulo:'?'}`;}
- if(t.k==='est')return `📓 Estudio: ${t.st?t.st.n:'?'}`;
+ if(t.k==='est')return t.sts&&t.sts.length>1?`📓 Estudio: ${t.sts.length} capítulos`:`📓 Estudio: ${t.st?t.st.n:'?'}`;
  if(t.k==='esc')return `🔍 Escáner de amenazas (${t.n} posiciones)`;
  return 'Tarea';
 }
@@ -5060,7 +5060,7 @@ function secTareas(box){
  const groups=[...new Set([...(PA.grupos||[]),...users.map(u=>u.grupo).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'es'));
  const themes=TEMAS.map(t=>[t.id,t.icono+' '+t.nombre]);
  const mods=MODULES.map(md=>[md.id,md.icono+' '+md.nombre]);
- const mkItem=()=>({ty:'mix',bl:[{th:'horquilla',n:3,lv:2}],es:'',mo:MODULES[0].id,le:'',n:5});
+ const mkItem=()=>({ty:'mix',bl:[{th:'horquilla',n:3,lv:2}],es:[],mo:MODULES[0].id,le:'',n:5});
  const items=[mkItem()];
  const gSel=new Set(groups.length?[groups[0]]:[]),unsel=new Set();
  const eo=(DB.studies||[]).flatMap(x=>x.chapters.map((c,ci)=>[x.id+'|'+ci,x.title+' · '+c.name]));
@@ -5093,7 +5093,9 @@ function secTareas(box){
  const itemFields=(it,i)=>{
   if(it.ty==='mix'){const tot=it.bl.reduce((a,b)=>a+b.n,0);
    return it.bl.map((b,k)=>`<div class="btnrow" style="gap:6px;flex-wrap:wrap;align-items:center"><select data-f="th" data-k="${k}" style="${inpStyle};flex:1 1 150px;min-width:0">${optList(themes,b.th)}</select><select data-f="n" data-k="${k}" style="${inpStyle}" title="Cuántos">${optList([1,2,3,4,5,6,8,10].map(x=>[x,x+'×']),b.n)}</select><select data-f="lv" data-k="${k}" style="${inpStyle}" title="Nivel">${optList([1,2,3,4,5,6].map(x=>[x,'Nv '+x]),b.lv)}</select>${it.bl.length>1?`<button class="iconbtn sm" data-rb="${k}" aria-label="Quitar">🗑️</button>`:''}</div>`).join('')+`<div class="btnrow" style="align-items:center"><button class="btn sm ghost" data-addb="1">➕ Añadir otro tema</button><span class="pill">Total: ${tot} ejercicio${tot===1?'':'s'}</span>${tot>30?'<span class="err" style="font-weight:800">Máximo 30</span>':''}</div>`;}
-  if(it.ty==='est')return eo.length?`<label>Estudio<select data-f="es" style="${inpStyle};width:100%">${optList(eo,it.es||eo[0][0])}</select></label><p class="muted" style="margin:6px 0 0">El alumnado verá la línea principal del capítulo: primero la mira y luego la repite.</p>`:'<p class="muted">Todavía no tienes estudios. Créalos en 📓 Estudios.</p>';
+  if(it.ty==='est'){const S=DB.studies||[];if(!S.length)return '<p class="muted">Todavía no tienes estudios. Créalos en 📓 Estudios.</p>';
+   return S.map(x=>{const ks=x.chapters.map((c,ci)=>x.id+'|'+ci),n=ks.filter(k=>it.es.includes(k)).length;
+    return `<div style="margin-bottom:6px"><label style="display:flex;gap:8px;align-items:center;font-weight:900"><input type="checkbox" data-est="${x.id}" ${n===ks.length?'checked':''} style="width:auto;min-height:0"> 📓 ${esc(x.title)} <span class="muted" style="font-weight:700">(${n?n+' de ':''}${ks.length} cap.)</span></label><div style="margin:4px 0 0 26px;display:grid;gap:3px">${x.chapters.map((c,ci)=>`<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-ec="${x.id}|${ci}" ${it.es.includes(x.id+'|'+ci)?'checked':''} style="width:auto;min-height:0"> ${esc(c.name)}${c.kind==='pc'?' <span class="muted">(contra el ordenador: no se envía)</span>':''}</label>`).join('')}</div></div>`;}).join('')+'<p class="muted" style="margin:6px 0 0">El alumnado verá la línea principal de cada capítulo: primero la mira y luego la repite. Los capítulos van en una sola tarea, en el orden del estudio.</p>';}
   if(it.ty==='lec'){const md=MODULES.find(x=>x.id===it.mo)||MODULES[0];return `<label>Módulo<select data-f="mo" style="${inpStyle};width:100%">${optList(mods,md.id)}</select></label><label>Lección<select data-f="le" style="${inpStyle};width:100%">${optList(md.lecciones.map(l=>[l.id,l.titulo]),it.le||md.lecciones[0].id)}</select></label>`;}
   return `<label>Posiciones<select data-f="n" style="${inpStyle}">${optList([3,4,5,6,8].map(x=>[x,x]),it.n)}</select></label>`;};
  const drawIt=()=>{
@@ -5105,6 +5107,8 @@ function secTareas(box){
      if(it.ty==='mix'&&(f==='th'||f==='n'||f==='lv')){const b=it.bl[+s.dataset.k];b[f]=f==='th'?s.value:+s.value;redo();}
      else if(f==='n')it.n=+s.value;else if(f==='mo'){it.mo=s.value;it.le='';redo();}else it[f]=s.value;});
     $$('[data-rb]',card).forEach(b=>b.onclick=()=>{it.bl.splice(+b.dataset.rb,1);redo();});
+    $$('[data-ec]',card).forEach(c=>c.onchange=()=>{const k=c.dataset.ec;it.es=c.checked?[...new Set([...it.es,k])]:it.es.filter(x=>x!==k);redo();});
+    $$('[data-est]',card).forEach(c=>c.onchange=()=>{const x=(DB.studies||[]).find(s=>s.id===c.dataset.est);if(!x)return;const ks=x.chapters.map((_,ci)=>x.id+'|'+ci);it.es=c.checked?[...new Set([...it.es,...ks])]:it.es.filter(k=>!ks.includes(k));redo();});
     const ad=$('[data-addb]',card);if(ad)ad.onclick=()=>{const last=it.bl[it.bl.length-1],t0=themes.find(t=>!it.bl.some(b=>b.th===t[0]))||themes[0];it.bl.push({th:t0[0],n:3,lv:last?last.lv:2});redo();};};
    $('select[data-f="ty"]',card).onchange=e=>{it.ty=e.target.value;redo();};   // el primer select es el del tipo
    bind();
@@ -5120,7 +5124,7 @@ function secTareas(box){
    const pre=items.length>1?`Tarea ${i+1}: `:'';
    if(ty==='mix'){const tot=it.bl.reduce((a,b)=>a+b.n,0);if(tot>30)return toast(pre+'máximo 30 ejercicios por tarea');t.bl=it.bl.map(b=>({th:b.th,n:b.n,lv:b.lv}));}
    else if(ty==='lec'){const md=MODULES.find(x=>x.id===it.mo)||MODULES[0];t.mod=md.id;t.l=it.le||md.lecciones[0].id;}
-   else if(ty==='est'){const [sid_,ci]=(it.es||(eo[0]||[''])[0]).split('|');const es=(DB.studies||[]).find(x=>x.id===sid_);if(!es)return toast(pre+'elige un estudio');const pl=studyTaskPayload(es,+ci||0);if(!pl.steps.length)return toast(pre+'ese capítulo no tiene jugadas');t.st=pl;}
+   else if(ty==='est'){const S=DB.studies||[],pls=[];S.forEach(es=>es.chapters.forEach((c,ci)=>{if(it.es.includes(es.id+'|'+ci)){const pl=studyTaskPayload(es,ci);if(pl.steps.length)pls.push(pl);}}));if(!it.es.length)return toast(pre+'marca al menos un capítulo');if(!pls.length)return toast(pre+'esos capítulos no tienen jugadas');if(pls.length>12)return toast(pre+'máximo 12 capítulos por tarea');t.st=pls[0];if(pls.length>1){t.sts=pls;t.st={n:pls.length+' capítulos'};}}
    else t.n=+it.n;
    tasks.push(t);}
   const tid=tasks.map(()=>rid()+rid());const btn=$('#tmk',box);btn.disabled=true;
