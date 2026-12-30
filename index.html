@@ -2990,6 +2990,8 @@ function viewLesson(m,{mod:modId,l:lid,camino,custom,tarea}){
    // comentarios del profe (solo en tareas de estudio): salen justo debajo del tablero, sin tener que bajar en el móvil
    const own=st.tag==='📓 Estudio',DEFW='Fíjate en esta jugada.',DEFI='Mira la línea con atención y repítela.';
    let tbox=null;if(own){const old=document.getElementById('tcm');if(old)old.remove();tbox=document.createElement('div');tbox.id='tcm';tbox.style.cssText='margin:8px auto 0;font-weight:800;line-height:1.35;display:flex;justify-content:center;max-width:100%';under.insertAdjacentElement('afterend',tbox);}
+   const annAt=kk=>{const a=((kk?(st.arr&&st.arr[kk-1]):st.ra)||[]).map(x=>[x[0],x[1],x[2]||'g']),m={},c={};((kk?(st.sq&&st.sq[kk-1]):st.rq)||[]).forEach(q=>{const [n,col]=String(q).split(':');if(col)c[E.sqIndex(n)]=col;else m[E.sqIndex(n)]='mk-sel';});return {a,m,c};};
+   const annShow=kk=>{const an=annAt(kk);board.arrows=an.a;board.marks=an.m;board.circles=an.c;board.render();};
    const tcm=txt=>{if(!tbox)return;tbox.innerHTML=txt?`<div class="fb ok" style="margin:0">💬 ${esc(txt)}</div>`:'';};
    const tw=i=>(own&&st.why[i]&&st.why[i]!==DEFW)?st.why[i]:'';
    const showMove=(i,pre)=>{const t=tw(i);tcm(t);cm(`<b>${pre||who(i)}: ${num(i)}</b>${t?'':'<br>'+esc(st.why[i])}`,(who(i)==='Rival')?'info':'ok');say(st.why[i]);};
@@ -2998,7 +3000,7 @@ function viewLesson(m,{mod:modId,l:lid,camino,custom,tarea}){
     mode='guide';stopAuto();timers.forEach(clearTimeout);timers=[];lp=new E.Pos(fen);k=0;board.interactive=false;board.premoveOK=false;board.premove=null;board.orient=side;board.hl=[];board.arrows=[];
     $('#ph',sb).innerHTML='1️⃣ Mira y aprende';
     under.innerHTML='<button class="btn acc sm" id="gp" title="Practicar" aria-label="Practicar">✍️</button><button class="btn ghost sm" id="b0" title="Al inicio">⏮</button><button class="btn ghost sm" id="b1" title="Anterior">◀</button><button class="btn sm" id="b2" title="Siguiente jugada">▶</button>';
-    const draw=anim=>{drawML();const last=lp.played[lp.played.length-1]||null;const ex=(k&&st.arr)?st.arr[k-1]:null;board.arrows=(ex&&ex.length)?ex.slice():(last?[[last.from,last.to,'g']]:[]);board.marks={};((k&&st.sq)?st.sq[k-1]||[]:[]).forEach(q=>{board.marks[E.sqIndex(q)]='mk-sel';});board.set(lp,{last,anim});};
+    const draw=anim=>{drawML();const last=lp.played[lp.played.length-1]||null;const ex=(k&&st.arr)?st.arr[k-1]:null;const an=annAt(k);board.arrows=an.a.length?an.a:(last?[[last.from,last.to,'g']]:[]);board.marks=an.m;board.circles=an.c;board.set(lp,{last,anim});};
     const fwd=()=>{if(k>=N)return false;const mm=lp.fromSan(st.moves[k]);lp.play(mm);k++;playSound(lp,mm);draw(true);showMove(k-1);if(k===N){cm($('#cm',sb).innerHTML+'<div class="fb ok" style="margin-top:8px">🎉 ¡Línea completa! Ahora pulsa <b>✍️ Practicar</b> y repítela tú.</div>');}return true;};
     const back=()=>{if(!k)return;lp.undo();k--;draw(false);if(k)showMove(k-1);else{tcm(own&&st.idea&&st.idea!==DEFI?st.idea:'');cm('Pulsa <b>▶</b> para ver la primera jugada. Verás una flecha y por qué se juega.');}};
     $('#b0',under).onclick=()=>{stopAuto();while(k)back();};$('#b1',under).onclick=()=>{stopAuto();back();};$('#b2',under).onclick=()=>{stopAuto();fwd();};
@@ -3008,7 +3010,7 @@ function viewLesson(m,{mod:modId,l:lid,camino,custom,tarea}){
    // ---- fase 2: repítela tú ----
    function practice(){
     mode='practice';stopAuto();timers.forEach(clearTimeout);timers=[];lp=new E.Pos(fen);k=0;errHere=0;oppBusy=false;
-    board.orient=side;board.movable=side;board.interactive=true;board.premoveOK=true;board.premove=null;board.hl=[];board.arrows=[];board.marks={};board.legalFn=null;board.autoQueen=false;
+    board.orient=side;board.movable=side;board.interactive=true;board.premoveOK=true;board.premove=null;board.hl=[];board.arrows=[];board.marks={};board.circles={};board.legalFn=null;board.autoQueen=false;
     $('#ph',sb).innerHTML='2️⃣ Ahora tú: repite la línea';
     under.innerHTML='<button class="btn ghost sm" id="sg">👀 Ver guiado</button><button class="btn ghost sm" id="h1">💡 Pista</button><button class="btn ghost sm" id="rs">↻ Reiniciar</button>';
     $('#sg',under).onclick=guide;$('#rs',under).onclick=practice;
@@ -3021,7 +3023,7 @@ function viewLesson(m,{mod:modId,l:lid,camino,custom,tarea}){
     if(k>=N){doneVar();return;}
     if(lp.turn===side)return;
     oppBusy=true;
-    later(()=>{const mm=lp.fromSan(st.moves[k]);lp.play(mm);k++;board.hl=[];board.arrows=[];board.set(lp,{last:mm,anim:true});playSound(lp,mm);drawML();showMove(k-1);oppBusy=false;
+    later(()=>{const mm=lp.fromSan(st.moves[k]);lp.play(mm);k++;board.hl=[];board.arrows=[];board.marks={};board.circles={};board.set(lp,{last:mm,anim:true});playSound(lp,mm);drawML();showMove(k-1);annShow(k);oppBusy=false;
      if(k>=N){doneVar();return;}board.runPremove();},900);
    }
    function doneVar(){board.interactive=false;board.premove=null;board.render();sound('ok');cm(`🎉 <b>¡Variante completada!</b> ${errs?`Has tenido ${errs} fallo(s): repítela para dominarla.`:'¡Sin ningún fallo!'}<br>${esc(st.idea)}`,'ok');complete();}
@@ -3029,7 +3031,7 @@ function viewLesson(m,{mod:modId,l:lid,camino,custom,tarea}){
    board.onMove=(m,anim)=>{
     if(mode!=='practice'||oppBusy||k>=N||lp.turn!==side)return;
     const exp=lp.fromSan(st.moves[k]);
-    if(exp&&E.uci(exp)===E.uci(m)){lp.play(m);k++;errHere=0;board.hl=[];board.arrows=[];board.set(lp,{last:m,anim});playSound(lp,m);drawML();showMove(k-1,'✅ Muy bien');if(k>=N){doneVar();}else oppTurn();return;}
+    if(exp&&E.uci(exp)===E.uci(m)){lp.play(m);k++;errHere=0;board.hl=[];board.arrows=[];board.marks={};board.circles={};board.set(lp,{last:m,anim});playSound(lp,m);drawML();showMove(k-1,'✅ Muy bien');annShow(k);if(k>=N){doneVar();}else oppTurn();return;}
     // fallo: no se juega; se explica
     errs++;errHere++;mistakes++;sound('bad');board.shake();board.hl=[];board.render();
     const reason=whyWrong(lp,m,exp);
@@ -4942,11 +4944,12 @@ function studyTaskPayload(st,ci){
  while(n&&n.ch&&n.ch.length){const c=n.ch[0];const mv=p.fromUci(c.uci);if(!mv)break;
   const stp={m:p.san(mv),w:c.c||'Fíjate en esta jugada.'};const a=(c.ar||[]).map(x=>[x[0],x[1],x[2]||'g']);if(a.length)stp.a=a;if(c.sq&&c.sq.length)stp.q=c.sq.slice();
   steps.push(stp);p.play(mv);n=c;}
- return {n:st.title+' · '+ch.name,idea:(ch.root&&ch.root.c)||'Mira la línea con atención y repítela.',lado:ch.orient||'w',fen,mv0,steps};
+ const ra=((ch.root&&ch.root.ar)||[]).map(x=>[x[0],x[1],x[2]||'g']),rq=((ch.root&&ch.root.sq)||[]).slice();
+ return {n:st.title+' · '+ch.name,idea:(ch.root&&ch.root.c)||'Mira la línea con atención y repítela.',lado:ch.orient||'w',fen,mv0,steps,ra:ra.length?ra:undefined,rq:rq.length?rq:undefined};
 }
 function studyTaskLesson(t){const L=t.sts&&t.sts.length?t.sts:[t.st];
  return {id:'est',titulo:L.length>1?t.ti:L[0].n,xp:0,pasos:L.map(p=>{const S=p.steps||[];return {t:'opening',tag:'📓 Estudio',n:p.n,idea:p.idea,lado:p.lado||'w',fen:p.fen,mv0:p.mv0,
-  moves:S.map(x=>x.m),why:S.map(x=>x.w),arr:S.map(x=>x.a||null),sq:S.map(x=>x.q||null)};})};
+  moves:S.map(x=>x.m),why:S.map(x=>x.w),arr:S.map(x=>x.a||null),sq:S.map(x=>x.q||null),ra:p.ra||null,rq:p.rq||null};})};
 }
 function tkSum(t){
  if(t.k==='mix')return (t.bl||[]).map(b=>{const T=THEME_OF(b.th);return `${b.n}× ${T.icono} ${T.nombre} (nivel ${b.lv})`;}).join(' · ');
