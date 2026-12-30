@@ -4935,7 +4935,7 @@ const tkSeenK=()=>'siurot_tseen_'+(typeof myUid==='function'&&myUid()||'');
 const tkSeen=()=>{try{return JSON.parse(localStorage.getItem(tkSeenK())||'[]');}catch(e){return[];}};
 const tkSeenAdd=ids=>{try{const l=[...new Set([...tkSeen(),...ids])].slice(-60);localStorage.setItem(tkSeenK(),JSON.stringify(l));}catch(e){}};
 const tkOn=()=>typeof onlLogged==='function'&&onlLogged()&&!ONL.acc.guest;
-const tkList=()=>Object.entries(TK.d||{}).filter(([id,t])=>t&&typeof t==='object'&&t.ti).map(([id,t])=>Object.assign({id},t)).sort((a,b)=>(b.c||0)-(a.c||0));
+const tkList=()=>Object.entries(TK.d||{}).filter(([id,t])=>t&&typeof t==='object'&&t.ti&&!(t.f&&t.f>RT.srv())).map(([id,t])=>Object.assign({id},t)).sort((a,b)=>(b.c||0)-(a.c||0));
 const tkOpen=t=>RT.srv()<(t.dl||0);
 const tkPending=()=>tkList().filter(t=>!t.r&&tkOpen(t));
 function studyTaskPayload(st,ci){
@@ -5077,10 +5077,17 @@ function secTareas(box){
    <input id="tti" placeholder="Título (p. ej. «Táctica · semana 3»)" style="${inpStyle};width:100%;box-sizing:border-box">
    <div><b>1. ¿A quién?</b> <span class="muted" style="font-weight:700">(puedes elegir varios grupos)</span><div class="btnrow" id="tgs" style="margin-top:6px"></div><div id="tst" style="margin-top:8px"></div></div>
    <div><b>2. ¿Qué?</b> <span class="muted" style="font-weight:700">(puedes mandar varias tareas a la vez)</span><div id="tit" style="display:grid;gap:10px;margin-top:6px"></div><div class="btnrow" style="margin-top:8px"><button class="btn sm ghost" id="tadd">➕ Añadir otra tarea</button></div></div>
-   <p class="muted" style="margin:0">⏳ Plazo: <b>1 semana</b> desde que la envías. Solo cuenta el primer intento. Al alumnado le sale un aviso y un punto rojo en 🏫 Aula.</p>
+   <div><b>3. ¿Cuándo?</b><div class="btnrow" style="margin-top:6px;align-items:center;gap:8px"><select id="twh" style="${inpStyle}"><option value="now">Ahora mismo</option><option value="sch">⏰ Programar</option></select><input type="datetime-local" id="twd" class="hidden" style="${inpStyle}"></div><p class="muted" id="twn" style="margin:6px 0 0"></p></div>
+   <p class="muted" style="margin:0">⏳ Plazo: <b>1 semana</b> desde que empieza (al enviarla, o en la fecha programada). Solo cuenta el primer intento. Al alumnado le sale un aviso y un punto rojo en 🏫 Aula.</p>
    <div class="btnrow"><button class="btn acc" id="tmk">📨 Enviar</button></div>
   </div></div>
   <div class="card" style="margin-top:16px"><div class="btnrow" style="align-items:center"><h3 style="margin:0;flex:1">🗂️ Tareas enviadas y resultados</h3><button class="btn sm ghost" id="trf">🔄 Actualizar</button></div><div id="tres" style="margin-top:10px"><p class="muted">Cargando…</p></div></div>`;
+const wh=$('#twh',box),wd=$('#twd',box),wn=$('#twn',box);
+ const fmtDT=ms=>new Date(ms).toLocaleString('es-ES',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+ const pad=n=>String(n).padStart(2,'0'),toLocal=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+ const wUpd=()=>{const s=wh.value==='sch';wd.classList.toggle('hidden',!s);if(s&&!wd.value){const d=new Date(Date.now()+864e5);d.setHours(9,0,0,0);wd.value=toLocal(d);}wd.min=toLocal(new Date());
+  wn.textContent=s?'El alumnado la verá a partir de esa fecha, al abrir la app. No recibe aviso en directo.':'';};
+ wh.onchange=wUpd;wd.onchange=wUpd;wUpd();
  // ---- grupos y alumnado ----
  const stBox=$('#tst',box),gBox=$('#tgs',box);
  const drawG=()=>{gBox.innerHTML=groups.length?groups.map(g=>`<button class="btn sm ${gSel.has(g)?'':'ghost'}" data-g="${esc(g)}">${gSel.has(g)?'✓ ':''}${esc(g)}</button>`).join(''):'<span class="muted">(sin grupos)</span>';
@@ -5127,8 +5134,10 @@ function secTareas(box){
   const ti=$('#tti',box).value.trim();if(!ti)return toast('✍️ Escribe un título');
   const ids=[...new Set($$('.tu',stBox).filter(x=>x.checked).map(x=>x.dataset.u))];if(!ids.length)return toast('👥 Elige al menos un alumno');
   const now=Date.now(),gtxt=groups.filter(g=>gSel.has(g)).join(', '),tasks=[];
+  let start=now;if(wh.value==='sch'){start=new Date(wd.value).getTime();if(!start||start<now+60e3)return toast('⏰ Elige una fecha y hora futuras');}
+  const sched=start>now;
   for(let i=0;i<items.length;i++){const it=items[i],ty=it.ty;
-   const t={ti:items.length>1?`${ti} (${i+1}/${items.length})`:ti,k:ty,g:gtxt,c:now-i,dl:now+7*864e5,s:Math.floor(Math.random()*1e6)};
+   const t={ti:items.length>1?`${ti} (${i+1}/${items.length})`:ti,k:ty,g:gtxt,c:now-i,dl:start+7*864e5,s:Math.floor(Math.random()*1e6)};if(sched)t.f=start;
    const pre=items.length>1?`Tarea ${i+1}: `:'';
    if(ty==='mix'){const tot=it.bl.reduce((a,b)=>a+b.n,0);if(tot>30)return toast(pre+'máximo 30 ejercicios por tarea');t.bl=it.bl.map(b=>({th:b.th,n:b.n,lv:b.lv}));}
    else if(ty==='lec'){const md=MODULES.find(x=>x.id===it.mo)||MODULES[0];t.mod=md.id;t.l=it.le||md.lecciones[0].id;}
@@ -5147,8 +5156,8 @@ function secTareas(box){
    const up={},ib={};ids.forEach((u,i)=>{tasks.forEach((t,k)=>{up[u+'/'+tid[k]]=t;});ib[u+'/t'+now.toString(36)+i]={k:'tarea',from:FB.S.user.uid,t:{'.sv':'timestamp'}};});
    await RT.patch('tareas',up);
    if(GMMODE)RT.patch('gm/'+FB.S.user.uid+'/log',Object.fromEntries(tasks.map((t,k)=>[tid[k],{ti:t.ti,c:t.c,dl:t.dl,ids}]))).catch(()=>{});
-   try{await RT.patch('inbox',ib);}catch(e){}   // un único aviso por alumno (si falla, la tarea les sale al abrir la app)
-   toast(`📨 ${tasks.length>1?tasks.length+' tareas enviadas':'Tarea enviada'} a ${ids.length} alumno${ids.length===1?'':'s'}`,'ok');$('#tti',box).value='';loadRes();
+   if(!sched)try{await RT.patch('inbox',ib);}catch(e){}   // un único aviso por alumno (si falla, la tarea les sale al abrir la app)
+   toast(sched?`⏰ ${tasks.length>1?tasks.length+' tareas programadas':'Tarea programada'} para el ${fmtDT(start)}`:`📨 ${tasks.length>1?tasks.length+' tareas enviadas':'Tarea enviada'} a ${ids.length} alumno${ids.length===1?'':'s'}`,'ok');$('#tti',box).value='';loadRes();
   }catch(e){toast('❌ No se pudo enviar: '+(FB.msg?FB.msg(e):e.message),'bad');}
   btn.disabled=false;
  };
@@ -5170,11 +5179,11 @@ function secTareas(box){
   const now=Date.now();
   el.innerHTML=list.map(([tid,{t,rows}])=>{
    rows.sort((a,b)=>nameOf(a.uid).localeCompare(nameOf(b.uid),'es'));
-   const done=rows.filter(x=>x.r),open=now<t.dl,avg=done.length?Math.round(done.reduce((a,x)=>a+x.r.sc/x.r.mx,0)/done.length*100):0;
+   const sch=t.f&&t.f>now,done=rows.filter(x=>x.r),open=now<t.dl,avg=done.length?Math.round(done.reduce((a,x)=>a+x.r.sc/x.r.mx,0)/done.length*100):0;
    const bn=t.k==='mix'?(t.bl||[]).map(b=>{const T=THEME_OF(b.th);return T.icono+' '+T.nombre;}):[];
-   const cell=x=>x.r?`<td style="font-weight:900;background:${x.r.sc>=x.r.mx*.8?'#dcf5e6':x.r.sc>=x.r.mx*.5?'#fdf3d0':'#fde0dc'}">${x.r.sc}/${x.r.mx}</td>`+(t.k==='mix'&&bn.length>1?(t.bl||[]).map((b,i)=>`<td style="font-size:.85rem">${(x.r.bs&&x.r.bs[i])||0}/${b.n*2}</td>`).join(''):''):`<td class="muted">${open?'⏳ pendiente':'— no entregada'}</td>`+(t.k==='mix'&&bn.length>1?'<td></td>'.repeat(bn.length):'');
-   return `<details class="card" style="padding:10px 12px;margin-bottom:8px" ${open&&list.length<=3?'open':''}><summary style="cursor:pointer;font-weight:900">${esc(t.ti)} <span class="muted" style="font-weight:700">· ${esc(t.g||'')} · ${tkDate(t.c)}${open?'':' · plazo terminado'}</span> <span class="pill" style="margin-left:6px">${done.length}/${rows.length} entregadas${done.length?' · media '+avg+'%':''}</span></summary>
-    <p class="muted" style="margin:8px 0">${tkSum(t)} · Plazo: ${tkDate(t.dl)}</p>
+   const cell=x=>x.r?`<td style="font-weight:900;background:${x.r.sc>=x.r.mx*.8?'#dcf5e6':x.r.sc>=x.r.mx*.5?'#fdf3d0':'#fde0dc'}">${x.r.sc}/${x.r.mx}</td>`+(t.k==='mix'&&bn.length>1?(t.bl||[]).map((b,i)=>`<td style="font-size:.85rem">${(x.r.bs&&x.r.bs[i])||0}/${b.n*2}</td>`).join(''):''):`<td class="muted">${sch?'⏰ programada':open?'⏳ pendiente':'— no entregada'}</td>`+(t.k==='mix'&&bn.length>1?'<td></td>'.repeat(bn.length):'');
+   return `<details class="card" style="padding:10px 12px;margin-bottom:8px" ${open&&list.length<=3?'open':''}><summary style="cursor:pointer;font-weight:900">${esc(t.ti)} <span class="muted" style="font-weight:700">· ${esc(t.g||'')} · ${tkDate(t.c)}${sch?' · ⏰ sale el '+fmtDT(t.f):open?'':' · plazo terminado'}</span> <span class="pill" style="margin-left:6px">${done.length}/${rows.length} entregadas${done.length?' · media '+avg+'%':''}</span></summary>
+    <p class="muted" style="margin:8px 0">${tkSum(t)} · ${sch?'Programada: la verán el '+fmtDT(t.f)+' · ':''}Plazo: ${tkDate(t.dl)}</p>
     <div style="overflow-x:auto"><table class="rec"><tr><th style="text-align:left">Alumno/a</th><th>Nota</th>${t.k==='mix'&&bn.length>1?bn.map(x=>`<th style="font-size:.8rem">${esc(x)}</th>`).join(''):''}</tr>${rows.map(x=>`<tr><td style="text-align:left;font-weight:800">${esc(nameOf(x.uid))}</td>${cell(x)}</tr>`).join('')}</table></div>
     <div class="btnrow" style="margin-top:8px"><button class="btn sm ghost" data-csv="${tid}">📋 Copiar resultados</button><button class="btn sm ghost" data-del="${tid}" style="color:var(--bad,#c0392b)">🗑️ Borrar tarea</button></div></details>`;}).join('');
   $$('[data-csv]',el).forEach(b=>b.onclick=async()=>{const {t,rows}=by[b.dataset.csv];const q=s=>String(s==null?'':s).replace(/[\t\n]/g,' ');
