@@ -2987,7 +2987,12 @@ function viewLesson(m,{mod:modId,l:lid,camino,custom,tarea}){
    const drawML=()=>{const ml=$('#ml',sb);let h='';for(let n=0;n<k;n+=2)h+=`<span class="n">${n/2+mv0}.</span><span class="${n===k-1?'cur':''}">${E.sanES(sans[n])}</span><span class="${n+1===k-1?'cur':''}">${n+1<k?E.sanES(sans[n+1]):''}</span>`;ml.innerHTML=h||'<span class="muted" style="grid-column:1/-1">Todavía no hay jugadas.</span>';ml.scrollTop=ml.scrollHeight;};
    const stopAuto=()=>{clearInterval(auto);auto=null;};
    const who=i=>((i%2===0)===(side==='w'))?'Tu jugada':'Rival';
-   const showMove=(i,pre)=>{cm(`<b>${pre||who(i)}: ${num(i)}</b><br>${esc(st.why[i])}`,(who(i)==='Rival')?'info':'ok');say(st.why[i]);};
+   // comentarios del profe (solo en tareas de estudio): salen justo debajo del tablero, sin tener que bajar en el móvil
+   const own=st.tag==='📓 Estudio',DEFW='Fíjate en esta jugada.',DEFI='Mira la línea con atención y repítela.';
+   let tbox=null;if(own){const old=document.getElementById('tcm');if(old)old.remove();tbox=document.createElement('div');tbox.id='tcm';tbox.style.cssText='margin:8px auto 0;font-weight:800;line-height:1.35;display:flex;justify-content:center;max-width:100%';under.insertAdjacentElement('afterend',tbox);}
+   const tcm=txt=>{if(!tbox)return;tbox.innerHTML=txt?`<div class="fb ok" style="margin:0">💬 ${esc(txt)}</div>`:'';};
+   const tw=i=>(own&&st.why[i]&&st.why[i]!==DEFW)?st.why[i]:'';
+   const showMove=(i,pre)=>{const t=tw(i);tcm(t);cm(`<b>${pre||who(i)}: ${num(i)}</b>${t?'':'<br>'+esc(st.why[i])}`,(who(i)==='Rival')?'info':'ok');say(st.why[i]);};
    // ---- fase 1: vista guiada ----
    function guide(){
     mode='guide';stopAuto();timers.forEach(clearTimeout);timers=[];lp=new E.Pos(fen);k=0;board.interactive=false;board.premoveOK=false;board.premove=null;board.orient=side;board.hl=[];board.arrows=[];
@@ -2995,10 +3000,10 @@ function viewLesson(m,{mod:modId,l:lid,camino,custom,tarea}){
     under.innerHTML='<button class="btn acc sm" id="gp" title="Practicar" aria-label="Practicar">✍️</button><button class="btn ghost sm" id="b0" title="Al inicio">⏮</button><button class="btn ghost sm" id="b1" title="Anterior">◀</button><button class="btn sm" id="b2" title="Siguiente jugada">▶</button>';
     const draw=anim=>{drawML();const last=lp.played[lp.played.length-1]||null;const ex=(k&&st.arr)?st.arr[k-1]:null;board.arrows=(ex&&ex.length)?ex.slice():(last?[[last.from,last.to,'g']]:[]);board.marks={};((k&&st.sq)?st.sq[k-1]||[]:[]).forEach(q=>{board.marks[E.sqIndex(q)]='mk-sel';});board.set(lp,{last,anim});};
     const fwd=()=>{if(k>=N)return false;const mm=lp.fromSan(st.moves[k]);lp.play(mm);k++;playSound(lp,mm);draw(true);showMove(k-1);if(k===N){cm($('#cm',sb).innerHTML+'<div class="fb ok" style="margin-top:8px">🎉 ¡Línea completa! Ahora pulsa <b>✍️ Practicar</b> y repítela tú.</div>');}return true;};
-    const back=()=>{if(!k)return;lp.undo();k--;draw(false);if(k)showMove(k-1);else cm('Pulsa <b>▶</b> para ver la primera jugada. Verás una flecha y por qué se juega.');};
+    const back=()=>{if(!k)return;lp.undo();k--;draw(false);if(k)showMove(k-1);else{tcm(own&&st.idea&&st.idea!==DEFI?st.idea:'');cm('Pulsa <b>▶</b> para ver la primera jugada. Verás una flecha y por qué se juega.');}};
     $('#b0',under).onclick=()=>{stopAuto();while(k)back();};$('#b1',under).onclick=()=>{stopAuto();back();};$('#b2',under).onclick=()=>{stopAuto();fwd();};
         $('#gp',under).onclick=practice;
-    draw(false);cm('Pulsa <b>▶</b> para ver la primera jugada. Verás una flecha y por qué se juega.');
+    draw(false);tcm(own&&st.idea&&st.idea!==DEFI?st.idea:'');cm('Pulsa <b>▶</b> para ver la primera jugada. Verás una flecha y por qué se juega.');
    }
    // ---- fase 2: repítela tú ----
    function practice(){
@@ -3008,7 +3013,7 @@ function viewLesson(m,{mod:modId,l:lid,camino,custom,tarea}){
     under.innerHTML='<button class="btn ghost sm" id="sg">👀 Ver guiado</button><button class="btn ghost sm" id="h1">💡 Pista</button><button class="btn ghost sm" id="rs">↻ Reiniciar</button>';
     $('#sg',under).onclick=guide;$('#rs',under).onclick=practice;
     $('#h1',under).onclick=()=>{if(k>=N||lp.turn!==side||oppBusy)return;const e=lp.fromSan(st.moves[k]);board.hl=[e.from];board.render();mistakes++;};
-    board.set(lp,{last:null});drawML();
+    board.set(lp,{last:null});drawML();tcm('');
     cm(`Juegas con <b>${side==='w'?'blancas':'negras'}</b>. Repite las jugadas de la variante: ¡puedes hacer el <b>premove</b> mientras el rival piensa!`,'info');
     oppTurn();
    }
