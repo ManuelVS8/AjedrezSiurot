@@ -2991,10 +2991,10 @@ function viewLesson(m,{mod:modId,l:lid,camino,custom,tarea}){
    const own=st.tag==='📓 Estudio',DEFW='Fíjate en esta jugada.',DEFI='Mira la línea con atención y repítela.';
    let tbox=null;if(own){const old=document.getElementById('tcm');if(old)old.remove();tbox=document.createElement('div');tbox.id='tcm';tbox.style.cssText='margin:8px auto 0;font-weight:800;line-height:1.35;display:flex;justify-content:center;max-width:100%';under.insertAdjacentElement('afterend',tbox);}
    const annAt=kk=>{const a=((kk?(st.arr&&st.arr[kk-1]):st.ra)||[]).map(x=>[x[0],x[1],x[2]||'g']),m={},c={};((kk?(st.sq&&st.sq[kk-1]):st.rq)||[]).forEach(q=>{const [n,col]=String(q).split(':');if(col)c[E.sqIndex(n)]=col;else m[E.sqIndex(n)]='mk-sel';});return {a,m,c};};
-   const annShow=kk=>{const an=annAt(kk);board.arrows=an.a;board.marks=an.m;board.circles=an.c;board.render();};
+   const annShow=kk=>{if(own&&mode==='practice'){board.arrows=[];board.marks={};board.circles={};board.render();return;}const an=annAt(kk);board.arrows=an.a;board.marks=an.m;board.circles=an.c;board.render();};
    const tcm=txt=>{if(!tbox)return;tbox.innerHTML=txt?`<div class="fb ok" style="margin:0">💬 ${esc(txt)}</div>`:'';};
    const tw=i=>(own&&st.why[i]&&st.why[i]!==DEFW)?st.why[i]:'';
-   const showMove=(i,pre)=>{const t=tw(i);tcm(t);cm(`<b>${pre||who(i)}: ${num(i)}</b>${t?'':'<br>'+esc(st.why[i])}`,(who(i)==='Rival')?'info':'ok');say(st.why[i]);};
+   const showMove=(i,pre)=>{if(own&&mode==='practice'){tcm('');cm(`<b>${pre||who(i)}: ${num(i)}</b>`,(who(i)==='Rival')?'info':'ok');return;}const t=tw(i);tcm(t);cm(`<b>${pre||who(i)}: ${num(i)}</b>${t?'':'<br>'+esc(st.why[i])}`,(who(i)==='Rival')?'info':'ok');say(st.why[i]);};
    // ---- fase 1: vista guiada ----
    function guide(){
     mode='guide';stopAuto();timers.forEach(clearTimeout);timers=[];lp=new E.Pos(fen);k=0;board.interactive=false;board.premoveOK=false;board.premove=null;board.orient=side;board.hl=[];board.arrows=[];
